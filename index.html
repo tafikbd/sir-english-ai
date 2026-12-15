@@ -2,19 +2,117 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Sir English AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Coach Maya</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="shell">
-  <main id="app"></main>
-  <nav id="nav"></nav>
-  <div id="modal" class="hide"></div>
+<div id="app">
+
+  <!-- HOME -->
+  <section id="screen-home" class="screen active">
+    <header class="hero">
+      <div class="avatar big"><span>M</span></div>
+      <h1>Coach Maya</h1>
+      <p class="sub">Live English speaking practice</p>
+    </header>
+
+    <div class="card">
+      <label class="lbl">Level</label>
+      <div class="seg" id="seg-level">
+        <button data-v="beginner">Beginner</button>
+        <button data-v="intermediate" class="on">Intermediate</button>
+        <button data-v="advanced">Advanced</button>
+      </div>
+
+      <label class="lbl">Track</label>
+      <div class="seg" id="seg-track">
+        <button data-v="general" class="on">General</button>
+        <button data-v="ielts">IELTS</button>
+        <button data-v="business">Business</button>
+      </div>
+
+      <label class="lbl">Topic</label>
+      <select id="sel-scenario">
+        <option>Daily conversation</option>
+        <option>Introduce yourself</option>
+        <option>Job interview</option>
+        <option>Travel and directions</option>
+        <option>Shopping and restaurants</option>
+        <option>Business meeting</option>
+        <option>IELTS Speaking Part 1</option>
+        <option>IELTS Speaking Part 2</option>
+      </select>
+
+      <label class="lbl">Explanations in</label>
+      <div class="seg" id="seg-lang">
+        <button data-v="bn" class="on">বাংলা</button>
+        <button data-v="en">English</button>
+      </div>
+
+      <label class="row-toggle">
+        <span>Hands-free (auto listen)</span>
+        <input type="checkbox" id="chk-auto" checked>
+      </label>
+    </div>
+
+    <button id="btn-start" class="primary">Start Call</button>
+    <p class="hint">Tap Start Call and allow the microphone.</p>
+
+    <nav class="tabs">
+      <button class="tab on" data-go="home">Practice</button>
+      <button class="tab" data-go="grammar">Grammar</button>
+    </nav>
+  </section>
+
+  <!-- CALL -->
+  <section id="screen-call" class="screen">
+    <div class="call-top">
+      <div class="avatar" id="avatar"><span>M</span></div>
+      <div>
+        <div class="name">Coach Maya</div>
+        <div class="status" id="status">Connecting…</div>
+      </div>
+      <div class="timer" id="timer">00:00</div>
+    </div>
+
+    <div class="chat" id="chat"></div>
+
+    <div class="composer">
+      <form id="form-text">
+        <input id="inp-text" type="text" placeholder="Or type here…" autocomplete="off" enterkeyhint="send">
+        <button type="submit" class="send" aria-label="Send">➤</button>
+      </form>
+      <div class="controls">
+        <button id="btn-bn" class="ghost on">বাংলা</button>
+        <button id="btn-mic" class="mic" aria-label="Microphone">🎤</button>
+        <button id="btn-end" class="ghost danger">End</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- GRAMMAR -->
+  <section id="screen-grammar" class="screen">
+    <header class="page-head"><h2>Grammar Check</h2></header>
+    <div class="card">
+      <textarea id="inp-grammar" rows="4" placeholder="Write an English sentence…"></textarea>
+      <button id="btn-grammar" class="primary small">Check</button>
+    </div>
+    <div id="grammar-out"></div>
+    <nav class="tabs">
+      <button class="tab" data-go="home">Practice</button>
+      <button class="tab on" data-go="grammar">Grammar</button>
+    </nav>
+  </section>
+
+  <!-- REPORT -->
+  <section id="screen-report" class="screen">
+    <header class="page-head"><h2>Session Report</h2></header>
+    <div id="report-out"></div>
+    <button id="btn-report-home" class="primary">Done</button>
+  </section>
+
   <div id="toast"></div>
 </div>
 <script src="app.js"></script>
