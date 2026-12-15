@@ -5,7 +5,6 @@ const API = "https://sir-english-ai.onrender.com";
 const LV = ["A1","A2","B1","B2","C1","C2"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-// ইনজেক্ট করা হবে এমন এক্সট্রা CSS (style.css বদলাতে হবে না)
 const st = document.createElement("style");
 st.textContent = `
 .call-wrap{display:flex;flex-direction:column;min-height:calc(100vh - 130px);text-align:center}
@@ -32,60 +31,70 @@ st.textContent = `
 `;
 document.head.appendChild(st);
 
-// অডিও আনলক (Telegram WebView-তে প্রথম ট্যাপের পর সাউন্ড বাজে)
 const audioEl = new Audio();
+audioEl.preload = "auto";
+audioEl.setAttribute("playsinline", "");
 let unlocked = false;
-document.addEventListener("click", () => {
-  if (!unlocked) {
-    unlocked = true;
-    try {
-      audioEl.muted = true;
-      audioEl.play().catch(()=>{});
-      audioEl.muted = false;
-    } catch(e){}
-  }
-}, { once: true });
+
+function unlockAudio() {
+  if (unlocked) return;
+  unlocked = true;
+  try {
+    const silentWav = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAAAA==";
+    audioEl.src = silentWav;
+    audioEl.play().catch(()=>{});
+  } catch(e){}
+}
+document.addEventListener("click", unlockAudio, { once: true });
+document.addEventListener("touchstart", unlockAudio, { once: true });
 
 function stopAudio() {
   try { audioEl.pause(); audioEl.currentTime = 0; } catch(e){}
   try { window.speechSynthesis && speechSynthesis.cancel(); } catch(e){}
 }
 
-function speakText(text, onDone) {
+async function speakText(text, onDone) {
   stopAudio();
-  const clean = String(text || "").replace(/[*_#`]/g, "").slice(0, 220);
+  const clean = String(text || "").replace(/[*_#`~]/g, "").replace(/\s+/g, " ").trim().slice(0, 250);
   if (!clean) { onDone && onDone(); return; }
-  const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=${encodeURIComponent(clean)}`;
-  audioEl.src = url;
-  audioEl.onended = () => { onDone && onDone(); };
-  audioEl.onerror = () => {
+
+  try {
+    const resp = await fetch(API + "/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: clean })
+    });
+    if (!resp.ok) throw new Error("TTS error " + resp.status);
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    audioEl.src = url;
+    audioEl.onended = () => { URL.revokeObjectURL(url); onDone && onDone(); };
+    audioEl.onerror = () => { URL.revokeObjectURL(url); onDone && onDone(); };
+    await audioEl.play();
+  } catch (e) {
+    // Fallback: browser speech synthesis
     try {
       const u = new SpeechSynthesisUtterance(clean);
       u.lang = "en-US";
       u.onend = () => { onDone && onDone(); };
+      u.onerror = () => { onDone && onDone(); };
       speechSynthesis.speak(u);
-    } catch(e) { onDone && onDone(); }
-  };
-  audioEl.play().catch(() => {
-    try {
-      const u = new SpeechSynthesisUtterance(clean);
-      u.lang = "en-US";
-      u.onend = () => { onDone && onDone(); };
-      speechSynthesis.speak(u);
-    } catch(e) { onDone && onDone(); }
-  });
+    } catch (err) {
+      onDone && onDone();
+    }
+  }
 }
 
 const S = {
-  screen: "home",          // home | call | grammar | vocab | me | report
+  screen: "home",
   tab: "home",
   lang: "en",
   theme: "dark",
-  level: 2,                // B1
+  level: 2,
   track: "Daily Speaking",
   xp: 120,
   callActive: false,
-  callState: "idle",       // idle | listening | hearing | thinking | speaking | muted
+  callState: "idle",
   muted: false,
   messages: [],
   report: null,
@@ -98,12 +107,11 @@ const S = {
   sessionStart: 0,
 };
 
-// ভয়েস ডিটেকশন (VAD) ভেরিয়েবল
 let mediaStream = null, audioCtx = null, analyser = null, vadTimer = null;
 let recorder = null, chunks = [], isRecording = false;
-let speechStartAt = 0, silenceSince = 0;
-const SPEAK_THRESHOLD = 0.045; // ভলিউম থ্রেশহোল্ড
-const SILENCE_MS = 1100;       // কতক্ষণ চুপ থাকলে কথা শেষ ধরা হবে
+let silenceSince = 0;
+const SPEAK_THRESHOLD = 0.045;
+const SILENCE_MS = 1100;
 
 function toast(msg) {
   const el = $("#toast");
@@ -123,7 +131,6 @@ function render() {
   const app = $("#app"), nav = $("#nav");
   const t = (en, bn) => S.lang === "bn" ? bn : en;
 
-  // ---------- LIVE CALL SCREEN ----------
   if (S.screen === "call") {
     nav.style.display = "none";
     const stText = {
@@ -154,7 +161,7 @@ function render() {
             </div>
           `).join("") : `
             <div style="text-align:center;padding:18px;color:var(--mu);font-size:13px">
-              ${t("Tap the green button below to start talking. Stop speaking and Coach Maya will reply automatically.", "নিচের সবুজ বাটনে চাপ দিয়ে কথা বলা শুরু করুন। আপনি থামলেই কোচ মায়া নিজে থেকে উত্তর দেবে।")}
+              ${t("Tap the green call button below and speak English. When you pause, Coach Maya will reply out loud.", "নিচের সবুজ কল বাটনে চাপ দিয়ে ইংরেজিতে বলুন। আপনি থামলেই কোচ মায়া জোরে উত্তর দেবে।")}
             </div>
           `}
         </div>
@@ -181,7 +188,6 @@ function render() {
     return;
   }
 
-  // ---------- REPORT SCREEN ----------
   if (S.screen === "report" && S.report) {
     nav.style.display = "none";
     const r = S.report;
@@ -204,7 +210,6 @@ function render() {
     return;
   }
 
-  // ---------- MAIN NAV ----------
   nav.style.display = "flex";
   nav.innerHTML = [
     ["home","house","Home","হোম"],
@@ -335,11 +340,11 @@ async function apiPost(path, body) {
   }
 }
 
-// ---------- HAND-OFF TO AI ----------
 async function processUserTurn(text) {
   if (!text || S.busy) return;
   S.busy = true;
   stopAudio();
+  pauseVAD();
   S.messages.push({ role: "user", text });
   setCallState("thinking");
 
@@ -360,10 +365,13 @@ async function processUserTurn(text) {
     });
     S.busy = false;
     setCallState("speaking");
-    speakText(res.reply || "Good! Tell me more.", () => {
-      if (S.callActive) setCallState("listening");
-      else setCallState("idle");
-      resumeVAD();
+    await speakText(res.reply || "Good! Tell me more.", () => {
+      if (S.callActive && !S.muted) {
+        setCallState("listening");
+        resumeVAD();
+      } else {
+        setCallState(S.callActive ? "muted" : "idle");
+      }
     });
   } catch (e) {
     S.busy = false;
@@ -372,12 +380,11 @@ async function processUserTurn(text) {
       text: "Server is waking up. Please wait a few seconds.",
       bn: "সার্ভার জাগছে, একটু পরে আবার বলুন।"
     });
-    setCallState(S.callActive ? "listening" : "idle");
+    setCallState(S.callActive && !S.muted ? "listening" : "idle");
     resumeVAD();
   }
 }
 
-// ---------- VAD + AUTO RECORDING ----------
 function pauseVAD() {
   if (vadTimer) { clearInterval(vadTimer); vadTimer = null; }
 }
@@ -400,15 +407,11 @@ function resumeVAD() {
 
     if (rms > SPEAK_THRESHOLD) {
       silenceSince = 0;
-      if (!isRecording) {
-        startChunkRecording();
-      }
+      if (!isRecording) startChunkRecording();
       if (S.callState !== "hearing") setCallState("hearing");
     } else if (isRecording) {
       if (!silenceSince) silenceSince = Date.now();
-      if (Date.now() - silenceSince > SILENCE_MS) {
-        stopChunkRecording();
-      }
+      if (Date.now() - silenceSince > SILENCE_MS) stopChunkRecording();
     }
   }, 80);
 }
@@ -426,7 +429,7 @@ function startChunkRecording() {
       if (!chunks.length) return;
       const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
       chunks = [];
-      if (blob.size < 1200) { setCallState("listening"); return; } // খুব ছোট শব্দ উপেক্ষা
+      if (blob.size < 1200) { setCallState("listening"); return; }
       await uploadChunk(blob);
     };
     recorder.start();
@@ -462,6 +465,7 @@ async function uploadChunk(blob) {
 }
 
 async function startCall() {
+  unlockAudio();
   S.messages = [];
   S.callActive = true;
   S.muted = false;
@@ -486,7 +490,6 @@ async function startCall() {
     analyser.fftSize = 1024;
     src.connect(analyser);
     resumeVAD();
-    // প্রথম স্বাগত বার্তা
     if (!S.messages.length) {
       S.messages.push({
         role: "ai",
@@ -494,7 +497,9 @@ async function startCall() {
         bn: "হ্যালো! আমি কোচ মায়া। চলুন লাইভ ইংরেজি কলে কথা বলি। নিজের সম্পর্কে বলুন।"
       });
       render();
-      speakText("Hello! I am Coach Maya. Let's start our live English call. Tell me about yourself.", () => {
+      pauseVAD();
+      setCallState("speaking");
+      await speakText("Hello! I am Coach Maya. Let's start our live English call. Tell me about yourself.", () => {
         setCallState("listening");
         resumeVAD();
       });
@@ -534,7 +539,7 @@ async function showReport() {
     S.report = r;
     S.xp += Number(r.xp || 60);
     render();
-  } catch (e) { /* ডিফল্ট রিপোর্টই থাকবে */ }
+  } catch (e) {}
 }
 
 function toggleMute() {
@@ -549,6 +554,7 @@ function toggleMute() {
 }
 
 function sendTyped() {
+  unlockAudio();
   const inp = $("#callInput");
   const v = inp ? inp.value.trim() : "";
   if (!v) return;
@@ -556,7 +562,6 @@ function sendTyped() {
   processUserTurn(v);
 }
 
-// ---------- CLICK EVENTS ----------
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-a]");
   if (!el) return;
@@ -591,6 +596,7 @@ document.addEventListener("click", async e => {
   else if (a === "flipVocab") { S.vocabFlip = !S.vocabFlip; render(); }
   else if (a === "nextWord") { S.vocabIdx++; S.vocabFlip = false; render(); }
   else if (a === "speakWord") {
+    unlockAudio();
     const words = ["reliable","achieve","deadline"];
     speakText(words[S.vocabIdx % words.length]);
   }
