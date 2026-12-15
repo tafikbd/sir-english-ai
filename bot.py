@@ -1,5 +1,6 @@
 import os, re, json
 import aiohttp
+import edge_tts
 from aiohttp import web
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import Application, CommandHandler
@@ -8,8 +9,8 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
 GROQ_KEY = os.getenv("GROQ_API_KEY", "")
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "whisper-large-v3-turbo")
+TTS_VOICE = os.getenv("TTS_VOICE", "en-US-AriaNeural")
 
-# Groq-এর একাধিক মডেল ফলব্যাক (কোনোটা বন্ধ থাকলেও কাজ করবে)
 MODEL_CANDIDATES = [
     os.getenv("GROQ_MODEL", ""),
     "llama-3.3-70b-versatile",
@@ -74,7 +75,7 @@ async def cors_mw(req, handler):
     return resp
 
 async def health(req):
-    return web.json_response({"status": "ok", "ai": "groq", "models": MODEL_CANDIDATES})
+    return web.json_response({"status": "ok", "ai": "groq", "tts": TTS_VOICE, "models": MODEL_CANDIDATES})
 
 async def api_chat(req):
     b = await req.json()
@@ -88,7 +89,7 @@ async def api_chat(req):
     sys_p = f"""You are Coach Maya, a live English speaking partner for Bengali learners.
 Level: {lvl}. Topic: {track}.
 Rules:
-- Reply like a real human speaking partner: short, natural English (1-2 short sentences).
+- Reply like a real human speaking partner: short, natural English (1-2 short sentences, no markdown, no bullets).
 - Always add natural Bengali translation in reply_bn.
 - If student made a clear grammar mistake, put a very short fix; else "".
 - Return ONLY valid JSON: {{"reply":"English reply","reply_bn":"বাংলা অনুবাদ","fix":""}}"""
@@ -106,6 +107,28 @@ Rules:
             "reply_bn": str(p.get("reply_bn") or "").strip(),
             "fix": str(p.get("fix") or "").strip(),
         })
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+async def api_tts(req):
+    try:
+        b = await req.json()
+        text = (b.get("text") or "").strip()
+        if not text:
+            return web.json_response({"error": "text required"}, status=400)
+        clean = re.sub(r"[*_#`~]", "", text)
+        clean = re.sub(r"\s+", " ", clean).strip()[:300]
+        if not clean:
+            return web.json_response({"error": "empty text"}, status=400)
+
+        voice = "en-US-AriaNeural"
+        communicate = edge_tts.Communicate(clean, voice=voice)
+        audio_data = b""
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio_data += chunk["data"]
+
+        return web.Response(body=audio_data, content_type="audio/mpeg", headers={"Cache-Control": "no-store"})
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 
@@ -229,6 +252,7 @@ def main():
     app.on_startup.append(on_startup)
     app.router.add_get("/api/health", health)
     app.router.add_post("/api/ai/chat", api_chat)
+    app.router.add_post("/api/tts", api_tts)
     app.router.add_post("/api/ai/transcribe", api_transcribe)
     app.router.add_post("/api/ai/grammar", api_grammar)
     app.router.add_post("/api/ai/report", api_report)
