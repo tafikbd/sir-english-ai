@@ -1,58 +1,481 @@
-const tg=window.Telegram&&Telegram.WebApp;if(tg){try{tg.ready();tg.expand()}catch(e){}}
-const hap=()=>{try{tg.HapticFeedback.impactOccurred('light')}catch(e){}};
-const $=s=>document.querySelector(s),LV=['A1','A2','B1','B2','C1','C2'];
-const API_BASE="https://sir-english-ai.onrender.com";
-const LN={en:['Starter','Explorer','Communicator','Achiever','Expert','Master'],bn:['শুরুকারী','অন্বেষক','যোগাযোগকারী','অর্জনকারী','বিশেষজ্ঞ','মাস্টার']};
-const I={home:['Home','হোম'],practice:['Practice','অনুশীলন'],talk:['Talk','কথা'],words:['Words','শব্দ'],me:['Me','আমি'],hi:['Hi,','হ্যালো,'],welcome:['Welcome','স্বাগতম'],sub:['Speak English with confidence','আত্মবিশ্বাসের সাথে ইংরেজি বলুন'],goal:['What’s your goal?','তোমার লক্ষ্য কী?'],daily:['Daily practice time','দৈনিক অনুশীলনের সময়'],place:['Placement Test','লেভেল টেস্ট'],pq:['Quick 5-question assessment to set your level','৫টি প্রশ্নে তোমার লেভেল নির্ণয়'],start:['Start my first mission','প্রথম মিশন শুরু করো'],plan:['Today’s Plan','আজকের পরিকল্পনা'],talknow:['Talk now','এখনই কথা বলো'],fix:['Fix a sentence','বাক্য ঠিক করো'],review:['Review words','শব্দ রিভিউ'],pitch:['Record a pitch','পিচ রেকর্ড'],cont:['Continue','চালিয়ে যাও'],missions:['Missions','মিশন'],tracks:['Tracks','ট্র্যাক'],tools:['Tools','টুলস'],fixit:['Fix it','ঠিক করো'],input:['Your input','তোমার লেখা'],decks:['Decks','ডেক'],how:['How well did you remember?','কতটা মনে ছিল?'],again:['Again','আবার'],hard:['Hard','কঠিন'],good:['Good','ভালো'],easy:['Easy','সহজ'],tap:['Tap to speak','কথা বলতে চাপো'],end:['End session','সেশন শেষ'],report:['Report Card','রিপোর্ট কার্ড'],share:['Share','শেয়ার'],save:['Save-to-deck','ডেকে সংরক্ষণ'],level:['Level','লেভেল'],bal:['Active track','সক্রিয় ট্র্যাক'],streak:['days','দিন'],wk:['Weekly Minutes','সাপ্তাহিক মিনিট'],lb:['Leaderboard','লিডারবোর্ড'],prog:['Progress','অগ্রগতি'],prof:['Profile','প্রোফাইল'],lvup:['Level-Up','লেভেল-আপ'],hear:['Hear','শুনুন'],sim:['Practice similar','অনুরূপ অনুশীলন'],miss:['My Mistakes','আমার ভুল'],flip:['Flip','উল্টাও'],lis:['Listen','শোনো'],fill:['Fill blank','ফাঁকা পূরণ'],spk:['Speak','বলো'],simpler:['Simpler','সহজ করো'],repeat:['Repeat','আবার বলো'],hint:['Hint','ইঙ্গিত'],all:['All','সব'],pers:['Persona','পার্সোনা'],speed:['Voice Speed','ভয়েসের গতি'],dg:['Daily Goal','দৈনিক লক্ষ্য'],cefr:['CEFR Level','CEFR লেভেল']};
-const t=k=>(I[k]||[k,k])[S.lang=='bn'?1:0];
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const G=[['briefcase','Job'],['graduation-cap','IELTS'],['plane','Study Abroad'],['wand-magic-sparkles','Confidence'],['building','Business'],['gamepad','Fun']];
-const SC=[['briefcase','HR Interview: Junior Marketer',1,3,6,60,'Job Interview & Viva',2,'Self-intro, Strengths, Salary, Closing'],['mug-hot','Ordering at a Cafe',0,1,4,30,'Daily Speaking',1,'Greet, Order food, Ask for bill'],['headset','Client Negotiation Call',3,4,10,100,'Corporate English',3,'Negotiate terms, Handle objections, Close deal'],['graduation-cap','IELTS Speaking Part 2',2,4,5,50,'IELTS Academic',2,'Describe topic, 1-min answer, Structure'],['rocket','60-Second Startup Pitch',4,5,4,40,'Future Skills',3,'Pitch idea, Defend, Close']];
-const PQ=[['She ___ to school every day.',['go','goes','going'],1],['I have lived here ___ 2020.',['for','since','from'],1],['If I ___ rich, I would travel.',['am','was','were'],2],['He is good ___ math.',['at','in','on'],0],['The report ___ by the team yesterday.',['wrote','was written','is writing'],1]];
-const PS=[['Coach Leo','Playful guide for A1–A2',0,1],['Coach Maya','Supportive coach for B1–B2 • practical & encouraging',2,3],['Dr. Ray','Sharp examiner for C1–C2',4,5]];
-const per=()=>PS.find(p=>S.level>=p[2]&&S.level<=p[3]);
-const W=[{w:'reliable',ipa:'/rɪˈlaɪəbəl/',pos:'adjective',en:'can be trusted to do what is expected',bn:'নির্ভরযোগ্য',ex:'She is a reliable team member.',co:'reliable source'},{w:'achieve',ipa:'/əˈtʃiːv/',pos:'verb',en:'to succeed in doing something',bn:'অর্জন করা',ex:'I want to achieve my goal.',co:'achieve success'},{w:'deadline',ipa:'/ˈdedlaɪn/',pos:'noun',en:'the time by which work must be done',bn:'সময়সীমা',ex:'The deadline is Friday.',co:'meet a deadline'}];
-const MS=[{o:'I am agree with you.',c:'I agree with you.',r:['Stative verb','Stative verb (agree) continuous হয় না।']},{o:'She do not like tea.',c:'She does not like tea.',r:['Subject–verb agreement','He/She/It এর সাথে does ব্যবহার করো।']},{o:'I am go to school.',c:'I go to school.',r:['Present simple','am এর সাথে verb-ing হয়, base verb নয়।']}];
-const S={lang:'en',theme:'dark',screen:'onb',tab:'home',level:2,goal:0,mins:10,xp:4620,pt:null,filter:'all',deck:0,wi:0,flip:false,done:5,due:[18,7,4,9],todo:[1,0,0],ptab:'profile',gtab:0,gs:{in:'Yesterday I go to market and buy some vegetable.',res:null},hist:[['Just now','She do not like...'],['2h ago','I am go to school...']],chat:null,pitch:null,spd:1,gl:10,track:0,toolsT:'missions',saved:true,mood:60};
-const DK=()=>['B1 Core','Phrasal Verbs','Idioms','My Mistakes'].map((n,i)=>i?n:LV[S.level]+' Core');
-const toast=m=>{const e=$('#toast');e.textContent=m;e.className='on';setTimeout(()=>e.className='',2200)};
-function confetti(){for(let i=0;i<70;i++){const d=document.createElement('i');d.className='cf';d.style.cssText=`left:${Math.random()*100}vw;background:hsl(${Math.random()*360},90%,60%);animation-delay:${Math.random()}s;animation-duration:${2+Math.random()*2}s`;document.body.append(d);setTimeout(()=>d.remove(),4500)}}
-const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
-const wave=()=>`<div class="wave">${Array.from({length:44},(_,i)=>`<b style="animation-delay:${(i%11)*.09}s;opacity:${1-Math.abs(i-22)/30}"></b>`).join('')}</div>`;
-const ring=(v,l,d,c)=>`<div class="c card" style="margin:0"><div class="ring" style="--p:${v};--c:${c}"><b>${v}</b></div><b>${l}</b><br><span class="tag gn">↑ +${d}</span></div>`;
-const head=(ti)=>`<div class="row sb"><div class="row"><div class="ic" style="width:38px;height:38px"><i class="fa-solid fa-shield-halved"></i></div><div><b style="font-size:18px">Sir English AI</b>${ti?`<br><small>${ti}</small>`:''}</div></div><div class="row"><button class="pill" data-a="theme"><i class="fa-solid fa-circle-half-stroke"></i></button><button class="pill" data-a="lang"><b>${S.lang=='en'?'EN | বাংলা':'বাংলা | EN'}</b></button></div></div>`;
-const goHome=()=>{S.screen='main';S.tab='home';render()};
-const fmt=s=>String(Math.floor(s/60)).padStart(2,0)+':'+String(s%60).padStart(2,0);
-const apiPost=async(p,b)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),60000);try{const r=await fetch(API_BASE+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),signal:c.signal});const d=await r.json();if(!r.ok)throw Error(d.error||('HTTP '+r.status));return d}finally{clearTimeout(tm)}};
-function speakTTS(txt,lang){if(!txt||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang=lang==='bn'?'bn-BD':'en-US';u.rate=S.spd||1;speechSynthesis.speak(u)}catch(e){}}
-const V={
-onb(){const p=S.pt;return `${head()}<div class="c" style="margin:22px 0"><h1 style="font-size:34px">${t('welcome')}<br>Sir English AI</h1><p class="mu" style="margin-top:8px">${t('sub')}</p></div><h2 class="c">${t('goal')}</h2><div class="g g3">${G.map((g,i)=>`<button class="goal ${S.goal==i?'on':''}" data-a="goal" data-v="${i}"><i class="fa-solid fa-${g[0]}"></i>${g[1]}</button>`).join('')}</div><h2 class="c">${t('daily')}</h2><div class="g g3">${[5,10,20].map(m=>`<button class="pill ${S.mins==m?'on':''}" style="justify-content:center" data-a="mins" data-v="${m}">${m} min</button>`).join('')}</div><div class="card" style="margin-top:14px"><b>${t('place')}</b>${p&&p.i<5?`<p style="margin:8px 0">${p.i+1}/5 · ${PQ[p.i][0]}</p><div class="g">${PQ[p.i][1].map((o,j)=>`<button class="pill" data-a="ans" data-v="${j}">${o}</button>`).join('')}</div>`:`<p class="mu">${t('pq')}</p>`}<div class="row sb" style="margin-top:10px"><span class="dots">${PQ.map((_,i)=>`<i class="${p&&i<(p.i)?'on':''}"></i>`).join('')}</span>${p&&p.i>=5?`<span class="tag">Level Result: ${LV[S.level]}</span>`:`<button class="pill on" data-a="pt">${p?'…':'Start test'}</button>`}</div></div><button class="btn" style="margin-top:6px" data-a="begin">${t('start')}</button>`},
-home(){const L=LN[S.lang][S.level];const need=9000,pc=Math.min(100,S.xp/need*100);return `${head('Mini App')}<div class="row sb" style="margin:14px 0"><h1 style="font-size:32px">${t('hi')} Asikul</h1><span class="pill" style="border-color:#f59e0b;box-shadow:0 0 18px #f59e0b55">🔥 12 ${t('streak')}</span></div><div class="card glow"><div class="row sb"><div><b style="font-size:19px">${t('level')} ${LV[S.level]} ${LN.en[S.level]}</b><br><span class="mu">${LN.bn[S.level]}</span><br><small>sub-step 2/3</small></div><div class="pill c" style="display:block"><small>${t('bal')}</small><br><b style="color:var(--cy)">${['Job Interview & Viva','Viva'][S.track]}</b></div></div><p style="margin:8px 0 4px">XP ${S.xp} / ${need}</p>${bar(pc)}<small style="color:var(--cy)">${need-S.xp} XP to Level ${LV[Math.min(5,S.level+1)]}</small></div><div class="row sb"><h2>${t('plan')}</h2><a class="pill" data-a="tab" data-v="practice">View all</a></div>${[['Speak for 5 minutes','Conversational practice • +50 XP','5m'],['Review 15 words','Spaced repetition • +30 XP','Due 15'],['Finish 1 interview mission','+100 XP • Bonus available','🎁 Bonus']].map((x,i)=>`<div class="card todo ${S.todo[i]?'d':''}" style="padding:10px" data-a="todo" data-v="${i}"><div class="ck">${S.todo[i]?'✓':''}</div><div class="f1"><b>${x[0]}</b><br><small>${x[1]}</small></div><span class="tag am">${x[2]}</span></div>`).join('')}<div class="g g2">${[['microphone','Talk now','AI conversation','chat'],['pen-to-square','Fix a sentence','Grammar & style','grammar'],['layer-group','Review words','15 due','vocab'],['microphone-lines','Record a pitch','Practice & get feedback','pitch']].map(q=>`<button class="card row" style="text-align:left;margin:0" data-a="go" data-v="${q[3]}"><i class="fa-solid fa-${q[0]}" style="color:var(--cy);font-size:20px"></i><div><b>${q[1]}</b><br><small>${q[2]}</small></div></button>`).join('')}</div><div class="card glow" style="margin-top:12px"><span class="tag">▶ CONTINUE MISSION</span><h2 style="margin:8px 0 2px">HR Interview — Junior Marketer</h2><small>Roleplay • Behavioral questions</small><div class="row" style="margin:8px 0"><div class="f1">${bar(40)}</div><button class="pill" data-a="mission" data-v="0">${t('cont')} →</button></div><small>Step 2 of 5 · ~8 min left</small><div class="row sb" style="margin-top:8px"><span class="dots">Weekly goal <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><small>5/7 days</small></div><hr style="border:0;border-top:1px solid var(--bd);margin:10px 0"><div class="row sb"><span>🏆 <b>${t('lb')}</b> <b style="color:var(--cy);font-size:22px">#42</b></span><button class="pill" data-a="me" data-v="leaderboard">View all →</button></div></div>`},
-practice(){const f=S.filter,ok=s=>f=='all'||(s[2]<=({'a':1,'b':3,'c':5})[f]&&s[3]>=({'a':0,'b':2,'c':4})[f]);const body=S.toolsT=='missions'?`<div class="row wrap" style="margin-bottom:10px">${[['all',t('all')],['a','A1-A2'],['b','B1-B2'],['c','C1-C2']].map(x=>`<button class="pill ${f==x[0]?'on':''}" data-a="filter" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>${SC.map((s,i)=>({s,i})).filter(o=>ok(o.s)).map(({s,i})=>{const lk=S.level<s[2]-1||(i==4&&S.level<4);return `<button class="card ${lk?'lock':''}" style="width:100%;text-align:left" data-a="mission" data-v="${i}"><div class="row"><div class="ic"><i class="fa-solid fa-${lk?'lock':s[0]}"></i></div><div class="f1"><b>${s[1]}</b><br><small>${LV[s[2]]}–${LV[s[3]]} • ${s[4]} turns • ${s[5]} XP</small></div><span class="tag ${['gn','am','vc'][s[7]-1]}">${lk?'Locked • Level 15+':'🔥 Difficulty • '+s[7]}</span></div><div style="margin-top:8px"><span class="tag vc">Track: ${s[6]}</span><br><small>Objectives: ${s[8]}</small></div></button>`}).join('')}`:S.toolsT=='tracks'?['Job Interview & Viva','Daily Speaking','Corporate English','IELTS Academic'].map((x,i)=>`<div class="card row"><div class="ic"><i class="fa-solid fa-route"></i></div><div class="f1"><b>${x}</b>${bar(20+i*18)}</div><button class="pill ${S.track==i?'on':''}" data-a="trk" data-v="${i}">${S.track==i?'Active':'Select'}</button></div>`).join(''):[['chat','Live Voice Chat','microphone'],['grammar','Grammar Fix','spell-check'],['vocab','Vocabulary SRS','layer-group'],['pitch','Record a Pitch','microphone-lines']].map(x=>`<button class="card row" style="width:100%;text-align:left" data-a="go" data-v="${x[0]}"><div class="ic"><i class="fa-solid fa-${x[2]}"></i></div><b>${x[1]}</b></button>`).join('');return `${head('PRACTICE • English Coach')}<div class="tabs" style="margin-top:14px">${['missions','tracks','tools'].map(k=>`<button class="${S.toolsT==k?'on':''}" data-a="tt" data-v="${k}">${t(k)}</button>`).join('')}</div>${body}`},
-chat(){const c=S.chat,P=per(),m=Math.floor(c.sec/60),s=c.sec%60;return `<div class="row sb"><button class="pill" data-a="back"><i class="fa-solid fa-chevron-left"></i></button><b>Sir English AI</b><span class="tag gn">● LIVE</span></div><div class="card row" style="margin-top:10px"><div class="ic" style="border-radius:50%;width:56px;height:56px">👩‍🏫</div><div class="f1"><b>${P[0]}</b><br><small>${LV[P[2]]}-${LV[P[3]]} • ${esc(c.title)}</small></div><span class="tag vc">MODE: ${c.mode}</span><span class="pill">${String(m).padStart(2,0)}:${String(s).padStart(2,0)}</span></div><div class="c" style="color:#e879f9;font-weight:700;letter-spacing:2px" id="st">${c.st.toUpperCase()}…</div><div class="orbw ${c.st}" id="orb">${wave()}<div class="orb"></div></div><div class="card" style="max-height:230px;overflow:auto" id="msgs">${c.msgs.map(x=>x.u?`<div class="bub u">${esc(x.t)}${x.fix?`<br><span class="tag am">✦ ${esc(x.fix)}</span>`:'<br><span class="tag am">✦ 1 fix</span>'}</div>`:`<div class="bub"><b style="color:var(--cy)">${P[0]} • AI</b><br>${esc(x.t)}<br><small>${esc(x.b||'')}</small> <button class="pill" data-a="replay" data-v="${encodeURIComponent(x.t)}">↻ Replay</button></div>`).join('')}</div><div class="card"><div class="row sb"><b><i class="fa-solid fa-headphones"></i> Live Pronunciation</b><span class="tag vc">Score ${c.score}</span></div><div class="row wrap" style="margin-top:8px">${c.words.map(w=>`<span class="wd ${w=='computer'||w=='company.'?'er':w=='studying'?'wn':'ok'}">${esc(w)}</span>`).join('')||'<small>Tap the mic and speak…</small>'}</div></div><div class="card"><div class="row sb"><b style="color:#c4a5ff">Mission HUD • Objectives</b><span class="pill">Turn ${c.turn}/5</span></div><div class="row" style="align-items:flex-start;margin-top:8px"><div class="f1">${['Introduce yourself','Share studies','Mention interests','Ask question','Wrap up'].map((o,i)=>`<div>${i<c.turn-1?'✅':i==c.turn-1?'🟣':'⚪'} ${o}</div>`).join('')}</div><div class="f1"><small>Interviewer Mood</small>${bar(c.mood)}<small style="color:var(--cy)">${c.mood>70?'Impressed':'Engaged'} • Encouraging</small></div></div></div><button class="mic" data-a="speak"><i class="fa-solid fa-microphone"></i></button><p class="c" style="margin:6px 0">${t('tap')}</p><div class="g g3">${[['simpler','wand-magic-sparkles'],['repeat','rotate'],['hint','lightbulb']].map(x=>`<button class="pill" style="justify-content:center" data-a="${x[0]}"><i class="fa-solid fa-${x[1]}"></i> ${t(x[0])}</button>`).join('')}</div><button class="btn o" style="margin-top:12px" data-a="finish">${t('end')}</button><p class="c mu" style="margin-top:6px">End anytime • Your data is private & encrypted</p>`},
-report(){const r=S.rep;return `<div class="row sb"><button class="pill" data-a="back"><i class="fa-solid fa-chevron-left"></i></button><b>${t('report')}</b><button class="pill" data-a="share"><i class="fa-solid fa-share-nodes"></i></button></div><div class="card c" style="margin-top:10px"><div class="ring big" style="--p:${r.o}"><b>${r.o}</b></div><br><span class="tag gn">✦ +${r.xp} XP</span><br><small>XP gained from this session</small></div><div class="g g2">${ring(r.f,'Fluency',3,'#38d6ff')}${ring(r.g,'Grammar',1,'#a855f7')}${ring(r.v,'Vocabulary',4,'#fbbf24')}${ring(r.c,'Confidence',6,'#34d399')}</div><div class="card g g3 c" style="margin-top:10px"><div>⏱ <b>${r.min} minutes</b><br><small>Duration</small></div><div>⚡ <b>96 wpm</b><br><small>Speaking speed</small></div><div>💬 <b>5 fillers</b><br><small>Fillers</small></div></div><div class="card"><b>Mistakes <span class="tag rdc">1</span></b><div class="card rdc" style="margin:8px 0">Original: ${esc(r.mo||MS[0].o)}</div><div class="card gn" style="margin:0 0 8px">Corrected: ${esc(r.mc||MS[0].c)}</div><div class="card am" style="margin:0 0 8px">💡 Rule: ${esc(r.mr||MS[0].r[0])}</div><small>বাংলা: ${esc(r.mb||'Stative verb continuous tense-এ ব্যবহৃত হয় না।')}</small></div><div class="card gn">✦ <b>Best-line highlight</b><br><i>${esc(r.bl||'I enjoy solving problems step by step.')}</i></div><div class="card"><b>🎯 Next step</b><br>${esc(r.ns||'Practice STAR answers (5 min)')}<br><small>Situation • Task • Action • Result</small><div class="row sb card" style="margin:10px 0 0"><div>🔖 <b>${t('save')}</b><br><small>Save common mistakes to practice later</small></div><button class="pill ${S.saved?'on':''}" data-a="saved">${S.saved?'ON':'OFF'}</button></div></div><div class="row"><button class="btn o f1" data-a="share"><i class="fa-solid fa-arrow-up-from-bracket"></i> ${t('share')}</button><button class="btn f1" data-a="done">${t('cont')} ›</button></div>`},
-grammar(){const r=S.gs.res,tabs=['Correct','Natural','Professional'];return `<div class="row sb"><button class="pill" data-a="back"><i class="fa-solid fa-chevron-left"></i></button><h1 style="font-size:22px">GRAMMAR FIX</h1><span></span></div><div class="card" style="margin-top:10px"><span class="tag">✎ ${t('input')}</span><textarea id="gi" rows="3" style="margin:8px 0">${esc(S.gs.in)}</textarea><div class="row" style="justify-content:flex-end"><button class="pill" data-a="gmic"><i class="fa-solid fa-microphone"></i></button><button class="pill" data-a="paste"><i class="fa-solid fa-paste"></i></button></div></div><button class="btn" data-a="fixit">✦ ${t('fixit')}</button>${r?`<div class="card glow" style="margin-top:12px"><div class="tabs">${tabs.map((x,i)=>`<button class="${S.gtab==i?'on':''}" data-a="gt" data-v="${i}">${x}</button>`).join('')}</div><p class="diff c" style="font-size:17px;line-height:1.8">${[r.d,r.n,r.p][S.gtab]}</p><div class="c" style="margin:8px"><span class="tag">💡 ${esc(r.rule)}</span></div><div class="card" style="margin:0;font-size:13.5px">${esc(r.bangla||'ব্যাখ্যা')}<br><b style="color:var(--em)">${esc(r.map)}</b></div></div><div class="g g3"><button class="pill" style="justify-content:center" data-a="hear"><i class="fa-solid fa-volume-high"></i> ${t('hear')}</button><button class="pill" style="justify-content:center" data-a="gsave"><i class="fa-regular fa-bookmark"></i> Save</button><button class="pill" style="justify-content:center" data-a="gsim"><i class="fa-solid fa-repeat"></i> ${t('sim')}</button></div>`:''}<h2>History</h2>${S.hist.map(h=>`<div class="card row sb" style="padding:10px"><span>🕘 <small>${h[0]}</small> · "${esc(h[1])}"</span><span class="tag gn">Fixed</span></div>`).join('')}`},
-vocab(){const d=S.deck,w=W[S.wi%W.length],ic=['book','link','comment-dots','triangle-exclamation'],cl=['#3b82f6','#8b5cf6','#2dd4bf','#f97316'],pc=Math.round(S.done/12*100);return `<div class="row sb"><button class="pill" data-a="back"><i class="fa-solid fa-chevron-left"></i></button><b>VOCABULARY SRS</b><button class="pill" data-a="newdeck">+ New</button></div><h2>${t('decks')}</h2>${DK().map((n,i)=>`<button class="card row ${d==i?'mine':''}" style="width:100%;text-align:left;margin-bottom:8px" data-a="deck" data-v="${i}"><div class="ic" style="color:${cl[i]}"><i class="fa-solid fa-${ic[i]}"></i></div><div class="f1"><b>${n}</b>${i==0?`<br><small>🕒 due ${S.due[0]} · ➕ new 10 · ✔ mastered 142</small>`:''}</div>${i?`<span class="am tag">due ${S.due[i]}</span>`:''}<i class="fa-solid fa-chevron-right mu"></i></button>`).join('')}<p class="c mu">⚡ Active Session<br>Session • ${S.done}/12 • ${pc}%</p>${bar(pc)}<div class="flip" style="margin:12px 0"><div class="fc ${S.flip?'f':''}" data-a="flip"><div><span class="tag">FLIPCARD</span><h1 style="font-size:44px;margin-top:8px">${w.w}</h1><div style="color:var(--cy);font-size:20px">${w.ipa}</div><span class="tag vc">${w.pos}</span><p class="mu" style="margin-top:50px">Tap to flip · <i class="fa-solid fa-rotate"></i></p></div><div class="bk"><h2 style="margin:0">${w.w}</h2><p>🌐 English meaning:<br><b>${w.en}</b></p><p>🔗 Bangla meaning: <b>${w.bn}</b></p><p>❝ example:<br><b>“${w.ex}”</b></p><small>collocation: <span style="color:var(--cy)">${w.co}</span></small></div></div></div><div class="g" style="grid-template-columns:repeat(4,1fr)">${[['flip','Flip'],['lis','Listen'],['fill','Fill blank'],['spk','Speak']].map((x,i)=>`<button class="pill ${i?'':'on'}" style="justify-content:center;padding:8px 4px;font-size:12px" data-a="${x[0]=='flip'?'flip':'vq'}" data-v="${x[0]}">${t(x[0])}</button>`).join('')}</div><p class="c" style="margin:12px">${t('how')}</p><div class="rate">${[['again','10m','#fb7185'],['hard','1d','#fb923c'],['good','3d','#38bdf8'],['easy','7d','#34d399']].map(x=>`<button style="color:${x[2]};border-color:${x[2]}88;background:${x[2]}18" data-a="rate" data-v="${x[0]}">${t(x[0])}<br><small>${x[1]}</small></button>`).join('')}</div><p class="c mu" style="margin:10px">SRS • Spaced Repetition • Sir English AI v1.2</p>`},
-mistakes(){return `<div class="row sb"><button class="pill" data-a="vocab"><i class="fa-solid fa-chevron-left"></i></button><b>${t('miss')}</b><span class="tag am">due ${S.due[3]}</span></div>${MS.map(m=>`<div class="card" style="margin-top:10px"><div class="card rdc" style="margin:0 0 6px"><del>${esc(m.o)}</del></div><div class="card gn" style="margin:0 0 6px">${esc(m.c)}</div><span class="tag am">💡 ${esc(m.r[0])}</span><p style="margin-top:6px"><small>${esc(m.r[1])}</small></p></div>`).join('')}<button class="btn" data-a="mclear">Mark all reviewed</button>`},
-me(){const P=per(),p=S.ptab,L=LV[S.level],wk=[8,12,10,15,9,14,10],D='Mon Tue Wed Thu Fri Sat Sun'.split(' ');const tabs=['profile','progress','leaderboard','levelup'];let b='';
-if(p=='profile')b=`<div class="card glow"><div class="row"><div class="ic" style="width:80px;height:80px;border-radius:50%;font-size:34px">😎</div><div class="f1"><div>Rank: <b style="color:var(--cy)">Speaker</b></div><div>${t('level')}: <b>${L} • ${LN[S.lang][S.level]}</b></div><div class="row" style="margin-top:6px">Track: ${['Job Interview','Viva'].map((x,i)=>`<button class="pill ${S.track==i?'on':''}" data-a="trk" data-v="${i}">${x}</button>`).join('')}</div></div></div><b>Asikul</b></div><div class="card"><div class="row sb"><b>⏱ ${t('dg')}</b><b style="color:var(--cy)">${S.gl} mins</b></div><input type="range" min="0" max="60" value="${S.gl}" data-i="gl"><div class="row sb" style="margin-top:8px"><b>🔊 ${t('speed')}</b><b id="spv">${S.spd}x</b></div><input type="range" min="0.5" max="1.5" step="0.1" value="${S.spd}" data-i="spd"></div><div class="card"><b>${t('cefr')}</b><div class="row wrap" style="margin-top:8px">${LV.map((l,i)=>`<button class="pill ${S.level==i?'on':''}" data-a="lvl" data-v="${i}">${l}</button>`).join('')}</div></div><div class="card row sb"><div><b>👤 Persona Picker</b><br><b>${P[0]}</b><br><small>${P[1]}</small></div><span class="tag vc">${LV[P[2]]}-${LV[P[3]]}</span></div><div class="card row sb" style="border-color:#c084fc"><div>👑 <b style="color:#e879f9">Premium</b><br><small>Advanced practice • AI feedback • Unlimited hints</small></div><button class="pill" data-a="hints">💡 Hints ${S.hints===false?'OFF':'ON'}</button></div><div class="g g2"><div class="card"><b>Badges</b><div class="g g2" style="margin-top:8px">${[['⭐','First Word',1],['🔥','7-Day Flame',1],['🔒','Interview Ace',0],['🔒','Pronunciation Pro',0]].map(x=>`<div class="card c ${x[2]?'':'lock'}" style="margin:0;padding:8px"><div style="font-size:24px">${x[0]}</div><small>${x[1]}<br>${x[2]?'Earned':'Locked'}</small></div>`).join('')}</div></div>${LB()}</div>`;
-if(p=='progress'){const col=['#38d6ff','#a855f7','#f472b6','#fb7185'],ser=[[3,4,5,6,5,4,6],[2,3,3,4,4,5,5],[1,2,2,2,3,3,4],[1,1,2,2,2,3,3]];b=`<div class="card"><b>📊 ${t('wk')}</b><div class="bars" style="margin-top:8px">${wk.map((v,i)=>`<div><small>${D[i]}</small><i style="height:${v*6}px"></i>${v}</div>`).join('')}</div></div><div class="card"><b>📈 4-Skill Trends</b><svg viewBox="0 0 300 110" width="100%">${ser.map((s,k)=>`<polyline fill="none" stroke="${col[k]}" stroke-width="2.5" points="${s.map((v,i)=>`${i*48+6},${100-v*14}`).join(' ')}"/>`).join('')}</svg><div class="row wrap"><small style="color:${col[0]}">● Speaking</small><small style="color:${col[1]}">● Listening</small><small style="color:${col[2]}">● Reading</small><small style="color:${col[3]}">● Writing</small></div></div>`}
-if(p=='leaderboard')b=LB();
-if(p=='levelup')b=`<div class="card c glow"><div style="font-size:70px">🏅</div><h1>${LV[Math.min(5,S.level+1)]} ${LN[S.lang][Math.min(5,S.level+1)]}</h1><p class="mu">${9000-S.xp} XP to go</p>${bar(S.xp/90)}<button class="btn" style="margin-top:14px" data-a="levelup">🎉 Level up!</button></div>`;
-return `<div class="row sb"><b style="font-size:19px">✈️ Sir English AI</b><div class="row"><button class="pill" data-a="theme"><i class="fa-solid fa-circle-half-stroke"></i></button><button class="pill" data-a="lang"><b>EN | বাংলা</b></button></div></div><div class="tabs" style="margin-top:12px">${tabs.map(k=>`<button class="${p==k?'on':''}" data-a="me" data-v="${k}">${t({profile:'prof',progress:'prog',leaderboard:'lb',levelup:'lvup'}[k])}</button>`).join('')}</div>${b}`}};
-const LB=()=>`<div class="card"><b>🏆 ${t('lb')}</b><br><small>Silver • Top 10</small>${[['Nadia K',1820],['Rahim U',1710],['Tanvir A',1604],['You',1540],['Sadia M',1388]].map((x,i)=>`<div class="row sb ${x[0]=='You'?'card mine':''}" style="padding:6px;margin:4px 0"><span>${i+1}. <b>${x[0]}</b></span><span>${x[1]}</span></div>`).join('')}</div>`;
-function render(){const s=S.screen,main=s=='main';const sc=main?S.tab=='me'?'me':S.tab=='words'?'vocab':S.tab:s;$('#app').innerHTML=V[sc==='chatTab'?'chat':sc]();const n=$('#nav');n.style.display=(main&&sc!='chat')?'flex':'none';if(main)n.innerHTML=[['home','house'],['practice','book-open'],['talk','microphone'],['words','book'],['me','user']].map(x=>`<button class="${S.tab==x[0]?'on':''} ${x[0]=='talk'?'talk':''}" data-a="tab" data-v="${x[0]}"><i class="fa-solid fa-${x[1]}"></i>${t(x[0])}</button>`).join('');document.documentElement.lang=S.lang;document.body.className=S.theme}
-function openChat(i){const sc=SC[i];S.chat={title:sc[1],mode:'VOICE',st:'speaking',sec:0,turn:1,score:78,mood:50,words:[],i:0,msgs:[{t:i==1?'Hello! Welcome to the café. What would you like?':'Welcome. Could you tell me a little about yourself?',b:'স্বাগতম। আপনি নিজের সম্পর্কে একটু বলবেন?'}]};S.screen='chat';render();clearInterval(S.tm);S.tm=setInterval(()=>{if(S.screen!='chat')return clearInterval(S.tm);S.chat.sec++;const p=$('.card .pill:last-child');if(p&&p.textContent.includes(':'))p.textContent=fmt(S.chat.sec)},1000);speakTTS(S.chat.msgs[0].t,'en');setTimeout(()=>setSt('idle'),2200)}
-function setSt(s){if(!S.chat)return;S.chat.st=s;const o=$('#orb'),e=$('#st');if(o)o.className='orbw '+s;if(e)e.textContent={idle:'READY',listening:'LISTENING',thinking:'THINKING',speaking:'SPEAKING'}[s]+'…'}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-async function speak(){const c=S.chat;if(!c||c.st!='idle'||c.turn>5)return;hap();const run=async(text)=>{c.words=text.split(' ');c.msgs.push({u:1,t:text});c.score=70+Math.floor(Math.random()*20);setSt('thinking');render();const m=$('#msgs');if(m)m.scrollTop=1e5;try{const res=await apiPost('/api/ai/chat',{message:text,level:LV[S.level],track:['Job Interview & Viva','Daily Speaking','Corporate English','IELTS Academic'][S.track]||'Daily Speaking',scenario:c.title,lang:S.lang,history:c.msgs.slice(-6).map(x=>({role:x.u?'user':'assistant',text:x.t}))});c.msgs.push({t:res.reply||'Good!',b:res.reply_bn||'',fix:res.fix||''});c.score=res.score||80;if(res.words&&res.words.length)c.words=res.words;c.turn++;c.mood=Math.min(95,c.mood+10);setSt('speaking');render();const mm=$('#msgs');if(mm)mm.scrollTop=1e5;speakTTS(res.reply||'','en');setTimeout(()=>{if(c.turn>5)finish();else setSt('idle')},2600)}catch(e){toast('সার্ভার জাগছে বা সমস্যা—আবার চেষ্টা করুন');c.msgs.push({t:'Nice! Which subject do you enjoy most?',b:'কোন বিষয়টি তোমার সবচেয়ে ভালো লাগে?'});c.turn++;setSt('idle');render()}};if(SR){try{setSt('listening');const rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.onresult=e=>{setSt('idle');run(e.results[0][0].transcript)};rec.onerror=()=>{setSt('idle');const txt=prompt('🎤 মাইক পাওয়া যায়নি। ইংরেজিতে লিখুন:');if(txt)run(txt)};rec.start()}catch(e){setSt('idle');const txt=prompt('ইংরেজিতে লিখুন:');if(txt)run(txt)}}else{const txt=prompt('🎤 আপনার ইংরেজি বাক্য লিখুন:');if(txt)run(txt)}}
-async function finish(){clearInterval(S.tm);const c=S.chat;S.rep={o:76,f:74,g:70,v:78,c:82,xp:85,min:Math.max(1,Math.round(c.sec/60))};try{const r=await apiPost('/api/ai/report',{level:LV[S.level],transcript:c.msgs.map(x=>({role:x.u?'user':'assistant',text:x.t+' '+(x.b||'')})),duration_min:S.rep.min});S.rep={o:r.overall||76,f:r.fluency||74,g:r.grammar||70,v:r.vocab||78,c:r.confidence||82,xp:r.xp||85,min:S.rep.min,mo:r.mistake_original,mc:r.mistake_corrected,mr:r.mistake_rule,mb:r.mistake_bangla,bl:r.best_line,ns:r.next_step};S.xp+=(r.xp||0)}catch(e){toast('রিপোর্ট লোডে সমস্যা—ডেমো দেখানো হচ্ছে')}S.screen='report';render();hap()}
-const FX={go:['went','Simple past tense'],buy:['bought','Simple past tense'],vegetable:['vegetables','Plural noun']};
-async function fixIt(){const v=($('#gi')?.value||S.gs.in).trim();S.gs.in=v;toast('AI ঠিক করছে…');try{const r=await apiPost('/api/ai/grammar',{text:v,level:LV[S.level]});S.gs.res={d:`<del>${esc(v)}</del><br><ins>${esc(r.correct||v)}</ins>`,n:esc(r.natural||r.correct||v),p:esc(r.professional||r.correct||v),rule:r.rule||'Grammar',bangla:r.bangla||'',map:r.map||''};S.hist.unshift(['Just now',v.slice(0,22)+'...'])}catch(e){toast('AI সার্ভার জাগছে—একটু পরে চেষ্টা করুন');let d=v,hit=[];v.split(/\s+/).forEach(w=>{const k=w.toLowerCase().replace(/[^a-z]/g,'');if(FX[k]){hit.push(k);d=d.replace(w,`<del>${w}</del> <ins>${FX[k][0]}</ins>`)}});S.gs.res={d:hit.length?d:esc(v)+' ✓',n:esc(v),p:esc(v),rule:hit.length?FX[hit[0]][1]:'Looks good!',bangla:'বাক্যটি সঠিক আছে।',map:hit.map(h=>h+' → '+FX[h][0]).join(', ')}}render();hap()}
-function act(a,v){hap();const A={theme(){S.theme=S.theme=='dark'?'light':'dark'},lang(){S.lang=S.lang=='en'?'bn':'en'},goal(){S.goal=+v},mins(){S.mins=+v},pt(){S.pt={i:0,s:0}},ans(){const p=S.pt;if(+v==PQ[p.i][2])p.s++;p.i++;if(p.i>=5)S.level=[0,1,2,2,3,4][p.s]??2},begin(){goHome()},tab(){if(v=='talk')return openChat(0);S.tab=v;S.screen='main'},todo(){S.todo[+v]^=1;if(S.todo[+v])confetti()},go(){if(v=='chat')return openChat(0);if(v=='pitch')return pitch();S.screen=v},mission(){const s=SC[+v];if(S.level<s[2]-1||(+v==4&&S.level<4))return toast('🔒 Locked');openChat(+v)},filter(){S.filter=v},tt(){S.toolsT=v},trk(){S.track=+v},back(){clearInterval(S.tm);speechSynthesis&&speechSynthesis.cancel();goHome()},speak,simpler(){speakTTS('Let me make it simpler for you.','en');toast('Maya: simpler words ✓')},repeat(){toast('🔁 Replaying…');const c=S.chat;const last=[...c.msgs].reverse().find(x=>!x.u);if(last)speakTTS(last.t,'en');setSt('speaking');setTimeout(()=>setSt('idle'),2000)},hint(){speakTTS('Try saying: I am passionate about technology.','en');toast('💡 Try: "I am passionate about technology."')},replay(x){speakTTS(decodeURIComponent(x||''),'en');setSt('speaking');setTimeout(()=>setSt('idle'),1800)},finish,done(){S.todo[2]=1;goHome()},saved(){S.saved=!S.saved},share(){const m=`I scored ${S.rep.o} on Sir English AI! +${S.rep.xp} XP 🔥`;if(tg&&tg.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent('https://t.me/SirEnglishAIBot')+'&text='+encodeURIComponent(m));else{try{navigator.clipboard.writeText(m)}catch(e){}toast('Summary copied!')}},fixit(){fixIt()},gt(){S.gtab=+v},gmic(){toast('🎤 Listening…');setTimeout(()=>{S.gs.in='She do not like tea.';render()},1200)},paste(){navigator.clipboard&&navigator.clipboard.readText().then(x=>{S.gs.in=x;render()}).catch(()=>toast('Paste blocked—type here'))},hear(){try{speechSynthesis.speak(new SpeechSynthesisUtterance($('.diff')?.textContent||''))}catch(e){}},gsave(){toast('Saved to My Mistakes ✓');S.due[3]++},gsim(){S.gs.in='Last week she go to school and eat rice.';S.gs.res=null;render();toast('Try this one!')},deck(){S.deck=+v;if(+v==3)S.screen='mistakes';S.wi=0;S.flip=false},vocab(){S.screen='main';S.tab='words'},mclear(){S.due[3]=0;toast('Reviewed ✓');S.screen='main';S.tab='words'},newdeck(){toast('Custom decks coming soon in Premium')},flip(){S.flip=!S.flip},vq(){const w=W[S.wi%W.length];if(v=='lis'||v=='spk'){speakTTS(w.w,'en');return toast(v=='lis'?'🔊 '+w.w:'🎤 Say: '+w.w)}const a=prompt('___ is '+w.en+' (type the word)');toast(a&&a.toLowerCase()==w.w?'✅ Correct!':'❌ '+w.w)},rate(){S.done++;S.due[S.deck]=Math.max(0,S.due[S.deck]-1);S.wi++;S.flip=false;if(S.done>=12){S.done=0;S.xp+=30;confetti();toast('Session complete! +30 XP')}},me(){S.tab='me';S.screen='main';S.ptab=v},lvl(){S.level=+v;toast('Level '+LV[+v]+' • persona: '+per()[0])},hints(){S.hints=S.hints===false},levelup(){confetti();S.level=Math.min(5,S.level+1);S.xp=0;$('#modal').className='';$('#modal').innerHTML=`<div class="card c glow"><div style="font-size:70px">🏅</div><h1>Level ${LV[S.level]}!</h1><p>${LN.en[S.level]} • ${LN.bn[S.level]}</p><button class="btn" data-a="close">Awesome</button></div>`;return},close(){$('#modal').className='hide'},pstart(){S.pitch.on=!S.pitch.on;if(S.pitch.on){S.pitch.sec=0;S.pitch.tm=setInterval(()=>{S.pitch.sec++;const e=$('#pt');if(e)e.textContent=fmt(S.pitch.sec)},1000)}else{clearInterval(S.pitch.tm);pitchEval()}pitchUI()},pclose(){clearInterval(S.pitch&&S.pitch.tm);$('#modal').className='hide'}};(A[a]||(()=>{}))(v);render()}
-function pitch(){S.pitch={on:0,sec:0,fb:0,text:'My name is Asikul and I want to improve my English speaking for my future career.'};$('#modal').className='';pitchUI()}
-async function pitchEval(){try{const r=await apiPost('/api/ai/pitch',{text:S.pitch.text||'My English pitch practice.'});S.pitch.res=r;S.pitch.fb=1;pitchUI()}catch(e){S.pitch.fb=1;S.pitch.res={clarity:82,pace:74,confidence:79,tip:'Speak slowly and pause after key points.'};pitchUI()}}
-function pitchUI(){const p=S.pitch;$('#modal').innerHTML=`<div class="card c"><h2>🎙 ${t('pitch')}</h2><div class="orbw ${p.on?'listening':'idle'}" style="height:150px">${wave()}<div class="orb" style="width:70px;height:70px"></div></div><h1 id="pt">${fmt(p.sec)}</h1><p class="mu">${p.on?'Recording… tap to stop':'Tap to start your 60-second pitch'}</p><button class="mic" style="margin:12px auto" data-a="pstart"><i class="fa-solid fa-${p.on?'stop':'microphone'}"></i></button>${p.fb?`<div class="g g3 c">${ring((p.res&&p.res.clarity)||82,'Clarity',4,'#38d6ff')}${ring((p.res&&p.res.pace)||74,'Pace',2,'#a855f7')}${ring((p.res&&p.res.confidence)||79,'Confidence',5,'#34d399')}</div><p class="mu" style="margin:8px">${esc((p.res&&p.res.tip)||'Tip: pause after your key point.')}</p>`:''}<button class="btn o" style="margin-top:10px" data-a="pclose">Close</button></div>`}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;act(el.dataset.a,el.dataset.v)});
-document.addEventListener('input',e=>{const k=e.target.dataset.i;if(!k)return;S[k=='gl'?'gl':'spd']=+e.target.value;if(k=='spd'){const s=$('#spv');if(s)s.textContent=S.spd+'x'}});
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+const $ = s => document.querySelector(s);
+const API = "https://sir-english-ai.onrender.com";
+const LV = ["A1","A2","B1","B2","C1","C2"];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Inject extra CSS for the clean dedicated Live Chat bar without touching style.css
+const st = document.createElement("style");
+st.textContent = `
+.lc-wrap{display:flex;flex-direction:column;min-height:calc(100vh - 170px)}
+.lc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.lc-status{font-size:12px;color:var(--cy);font-weight:700;text-align:center;margin:4px 0}
+.lc-box{flex:1;min-height:300px;max-height:52vh;overflow-y:auto;padding:10px;border-radius:20px;border:1px solid var(--bd);background:var(--card);margin-bottom:10px}
+.lc-row{display:flex;margin:8px 0}
+.lc-row.me{justify-content:flex-end}
+.lc-bub{max-width:86%;padding:11px 14px;border-radius:18px;background:#1e2a4a;border:1px solid var(--bd);font-size:15px;line-height:1.45}
+.lc-row.me .lc-bub{background:linear-gradient(135deg,#4f7cff,#8b5cf6);border-color:transparent;color:#fff}
+.lc-bn{display:block;margin-top:5px;font-size:12.5px;color:#b7c4ff}
+.lc-fix{display:inline-block;margin-top:6px;font-size:12px;color:#fbbf24;background:#fbbf2422;padding:2px 8px;border-radius:99px}
+.lc-bar{display:flex;gap:8px;align-items:center;position:sticky;bottom:78px;z-index:6;background:var(--card);padding:8px;border-radius:22px;border:1px solid var(--bd);backdrop-filter:blur(16px)}
+.lc-bar input{flex:1;background:transparent;border:0;outline:0;color:var(--tx);font:inherit;padding:10px 8px}
+.lc-btn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:18px;flex:none;background:#ffffff14;border:1px solid var(--bd);color:var(--tx)}
+.lc-btn.mic.rec{background:#e11d48;color:#fff;animation:pulse 1s infinite}
+.lc-btn.send{background:linear-gradient(135deg,#38d6ff,#6366f1);color:#fff;border:0}
+.lc-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.lc-chip{padding:7px 12px;border-radius:99px;background:#ffffff12;border:1px solid var(--bd);font-size:12.5px;white-space:nowrap;color:var(--tx)}
+`;
+document.head.appendChild(st);
+
+let audioEl = new Audio();
+let audioUnlocked = false;
+document.addEventListener("click", () => {
+  if (!audioUnlocked) {
+    audioUnlocked = true;
+    try { audioEl.muted = true; audioEl.play().catch(()=>{}); audioEl.muted = false; } catch(e){}
+  }
+}, { once: true });
+
+function speakVoice(text, lang="en") {
+  if (!text) return;
+  stopSpeak();
+  setStatus("Speaking…");
+  const clean = text.replace(/[*_#`]/g, "").slice(0, 220);
+  const tl = lang === "bn" ? "bn" : "en";
+  const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(clean)}`;
+  audioEl.src = url;
+  audioEl.play().then(() => {
+    audioEl.onended = () => setStatus("Ready • Tap mic or type in English");
+  }).catch(() => {
+    // Fallback to browser TTS
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = tl === "bn" ? "bn-BD" : "en-US";
+      u.onend = () => setStatus("Ready • Tap mic or type in English");
+      speechSynthesis.speak(u);
+    } catch (e) { setStatus("Ready • Tap mic or type in English"); }
+  });
+}
+function stopSpeak() {
+  try { audioEl.pause(); audioEl.currentTime = 0; } catch(e){}
+  try { speechSynthesis.cancel(); } catch(e){}
+}
+
+const S = {
+  screen: "home",          // home | live | grammar | vocab | me | report
+  tab: "home",
+  lang: "en",
+  theme: "dark",
+  level: 2,                // B1
+  track: "Daily Speaking",
+  xp: 120,
+  messages: [],            // {role:'user'|'ai', text, bn, fix}
+  status: "Ready • Tap mic or type in English",
+  recording: false,
+  mediaRecorder: null,
+  chunks: [],
+  busy: false,
+  sessionStart: Date.now(),
+  report: null,
+  grammarInput: "Yesterday I go to market and buy some vegetable.",
+  grammarResult: null,
+  grammarTab: 0,
+  vocabIdx: 0,
+  vocabFlip: false,
+  hist: [],
+  autoVoice: true,
+};
+
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "on";
+  setTimeout(() => el.className = "", 2600);
+}
+function setStatus(s) {
+  S.status = s;
+  const e = $("#lcStatus");
+  if (e) e.textContent = s;
+}
+function render() {
+  document.documentElement.lang = S.lang;
+  document.body.className = S.theme;
+  const app = $("#app"), nav = $("#nav");
+  const t = (en, bn) => S.lang === "bn" ? bn : en;
+
+  if (S.screen === "live") {
+    nav.style.display = "none";
+    app.innerHTML = `
+      <div class="lc-wrap">
+        <div class="lc-head">
+          <button class="pill" data-a="goHome"><i class="fa-solid fa-chevron-left"></i></button>
+          <b>🎙 Live English Practice</b>
+          <button class="pill" data-a="toggleLang">${S.lang==="en"?"EN | বাংলা":"বাংলা | EN"}</button>
+        </div>
+        <div class="row sb" style="margin-bottom:6px">
+          <small>${t("Level","লেভেল")}: <b>${LV[S.level]}</b></small>
+          <small>${t("Coach Maya • Groq AI","কোচ মায়া • গ্রোক এআই")}</small>
+          <button class="pill" data-a="endSession">${t("End & Report","শেষ ও রিপোর্ট")}</button>
+        </div>
+        <div class="lc-status" id="lcStatus">${esc(S.status)}</div>
+        <div class="lc-box" id="lcBox">
+          ${S.messages.length ? S.messages.map(m => `
+            <div class="lc-row ${m.role==="user"?"me":""}">
+              <div class="lc-bub">
+                ${esc(m.text)}
+                ${m.bn ? `<span class="lc-bn">🇧🇩 ${esc(m.bn)}</span>` : ""}
+                ${m.fix ? `<br><span class="lc-fix">✎ ${esc(m.fix)}</span>` : ""}
+              </div>
+            </div>
+          `).join("") : `
+            <div style="text-align:center;padding:24px 10px;color:var(--mu)">
+              <div style="font-size:38px">🎙️</div>
+              <b>${t("Speak English with Coach Maya","কোচ মায়ার সাথে ইংরেজিতে কথা বলুন")}</b>
+              <p style="margin-top:6px;font-size:13px">${t("Type in the box below OR tap the mic and talk. AI will reply and speak aloud.","নিচের বক্সে ইংরেজি টাইপ করুন অথবা মাইক চেপে কথা বলুন। AI উত্তর দেবে ও জোরে বলবে।")}</p>
+            </div>
+          `}
+        </div>
+        <div class="lc-chips">
+          <button class="lc-chip" data-a="quick" data-v="Tell me about your daily routine.">Daily routine</button>
+          <button class="lc-chip" data-a="quick" data-v="Ask me job interview questions.">Interview practice</button>
+          <button class="lc-chip" data-a="quick" data-v="Let's practice ordering food in a restaurant.">Restaurant</button>
+          <button class="lc-chip" data-a="quick" data-v="Correct my English and teach me better words.">Fix my English</button>
+        </div>
+        <div class="lc-bar">
+          <button class="lc-btn mic ${S.recording?"rec":""}" data-a="mic" title="Mic">
+            <i class="fa-solid fa-${S.recording?"stop":"microphone"}"></i>
+          </button>
+          <input id="lcInput" type="text" placeholder="${t("Type English message…","ইংরেজিতে লিখুন…")}" autocomplete="off" />
+          <button class="lc-btn send" data-a="sendChat" title="Send"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+      </div>`;
+    const box = $("#lcBox");
+    if (box) box.scrollTop = box.scrollHeight;
+    const inp = $("#lcInput");
+    if (inp) inp.onkeydown = e => { if (e.key === "Enter") sendChat(); };
+    return;
+  }
+
+  if (S.screen === "report" && S.report) {
+    nav.style.display = "none";
+    const r = S.report;
+    app.innerHTML = `
+      <div class="row sb"><button class="pill" data-a="goHome"><i class="fa-solid fa-chevron-left"></i></button><b>Report Card</b><span></span></div>
+      <div class="card c glow" style="margin-top:10px">
+        <div class="ring big" style="--p:${r.overall||75};--c:#38d6ff"><b>${r.overall||75}</b></div>
+        <br><span class="tag gn">✦ +${r.xp||60} XP</span>
+      </div>
+      <div class="g g2">
+        <div class="c card"><b>${r.fluency||72}</b><br><small>Fluency</small></div>
+        <div class="c card"><b>${r.grammar||70}</b><br><small>Grammar</small></div>
+        <div class="c card"><b>${r.vocab||74}</b><br><small>Vocabulary</small></div>
+        <div class="c card"><b>${r.confidence||80}</b><br><small>Confidence</small></div>
+      </div>
+      ${r.mistake_original ? `<div class="card"><b>Correction</b><div class="card rdc" style="margin:6px 0">❌ ${esc(r.mistake_original)}</div><div class="card gn" style="margin:6px 0">✅ ${esc(r.mistake_corrected||"")}</div><small>${esc(r.mistake_bangla||"")}</small></div>` : ""}
+      ${r.best_line ? `<div class="card gn">✦ <b>Best line</b><br><i>${esc(r.best_line)}</i></div>` : ""}
+      <div class="card"><b>Next step</b><br>${esc(r.next_step || "Practice 5 minutes daily.")}</div>
+      <button class="btn" data-a="goHome">Continue Practice</button>`;
+    return;
+  }
+
+  // Main tab screens: Home | Practice | Live | Words | Me
+  nav.style.display = "flex";
+  nav.innerHTML = [
+    ["home","house","Home","হোম"],
+    ["grammar","pen-to-square","Fix","ঠিক"],
+    ["live","microphone","Live","লাইভ"],
+    ["vocab","book","Words","শব্দ"],
+    ["me","user","Me","আমি"],
+  ].map(x => `<button class="${S.tab===x[0]?"on":""} ${x[0]==="live"?"talk":""}" data-a="tab" data-v="${x[0]}">
+    <i class="fa-solid fa-${x[1]}"></i>${S.lang==="bn"?x[3]:x[2]}
+  </button>`).join("");
+
+  if (S.tab === "live") { S.screen = "live"; return render(); }
+
+  if (S.tab === "home") {
+    app.innerHTML = `
+      <div class="row sb">
+        <b style="font-size:19px">✈️ Sir English AI</b>
+        <div class="row">
+          <button class="pill" data-a="theme"><i class="fa-solid fa-circle-half-stroke"></i></button>
+          <button class="pill" data-a="toggleLang"><b>${S.lang==="en"?"EN | বাংলা":"বাংলা | EN"}</b></button>
+        </div>
+      </div>
+      <div class="card glow" style="margin-top:12px">
+        <div class="row sb">
+          <div>
+            <b style="font-size:20px">${t("Live English Practice","লাইভ ইংরেজি প্র্যাকটিস")}</b>
+            <p class="mu" style="margin-top:4px">${t("Talk or type with AI Coach Maya","AI কোচ মায়ার সাথে কথা বলুন বা লিখুন")}</p>
+          </div>
+          <i class="fa-solid fa-microphone-lines" style="font-size:26px;color:var(--cy)"></i>
+        </div>
+        <button class="btn" style="margin-top:12px" data-a="tab" data-v="live">${t("Start Live Chat Room 🎙","লাইভ চ্যাট রুম খুলুন 🎙")}</button>
+      </div>
+      <h2>${t("Level","লেভেল")} (CEFR)</h2>
+      <div class="row wrap">
+        ${LV.map((l,i)=>`<button class="pill ${S.level===i?"on":""}" data-a="setLevel" data-v="${i}">${l}</button>`).join("")}
+      </div>
+      <div class="card" style="margin-top:12px">
+        <b>${t("Active Mode","সক্রিয় মোড")}</b>
+        <div class="row wrap" style="margin-top:8px">
+          ${["Daily Speaking","Job Interview & Viva","Restaurant","Airport","IELTS Academic"].map(x=>`<button class="pill ${S.track===x?"on":""}" data-a="setTrack" data-v="${x}">${x}</button>`).join("")}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (S.tab === "grammar") {
+    const r = S.grammarResult;
+    app.innerHTML = `
+      <div class="row sb"><b style="font-size:19px">✍️ Grammar Fix</b>
+        <button class="pill" data-a="toggleLang"><b>${S.lang==="en"?"EN | বাংলা":"বাংলা | EN"}</b></button>
+      </div>
+      <div class="card" style="margin-top:10px">
+        <textarea id="gIn" rows="3" style="width:100%;background:transparent;border:0;color:var(--tx);font:inherit;outline:0">${esc(S.grammarInput)}</textarea>
+      </div>
+      <button class="btn" data-a="fixGrammar">✦ ${t("Fix with AI","AI দিয়ে ঠিক করুন")}</button>
+      ${r ? `
+        <div class="card glow" style="margin-top:12px">
+          <div class="tabs">
+            ${["Correct","Natural","Professional"].map((x,i)=>`<button class="${S.grammarTab===i?"on":""}" data-a="gTab" data-v="${i}">${x}</button>`).join("")}
+          </div>
+          <p class="c" style="font-size:17px;line-height:1.6;margin:8px 0">${esc([r.correct,r.natural,r.professional][S.grammarTab] || r.correct || "")}</p>
+          ${r.rule ? `<div class="c"><span class="tag am">💡 ${esc(r.rule)}</span></div>` : ""}
+          ${r.bangla ? `<div class="card" style="margin-top:8px;font-size:13.5px">${esc(r.bangla)}</div>` : ""}
+          ${r.map ? `<p class="c" style="color:var(--em);margin-top:6px"><b>${esc(r.map)}</b></p>` : ""}
+        </div>
+      ` : ""}
+    `;
+    return;
+  }
+
+  if (S.tab === "vocab") {
+    const words = [
+      {w:"reliable", ipa:"/rɪˈlaɪəbəl/", en:"can be trusted to do what is expected", bn:"নির্ভরযোগ্য", ex:"She is a reliable team member."},
+      {w:"achieve", ipa:"/əˈtʃiːv/", en:"to succeed in doing something", bn:"অর্জন করা", ex:"I want to achieve my goal."},
+      {w:"deadline", ipa:"/ˈdedlaɪn/", en:"the time by which work must be done", bn:"সময়সীমা", ex:"The deadline is Friday."},
+    ];
+    const w = words[S.vocabIdx % words.length];
+    app.innerHTML = `
+      <div class="row sb"><b style="font-size:19px">📚 Vocabulary</b>
+        <button class="pill" data-a="toggleLang"><b>${S.lang==="en"?"EN | বাংলা":"বাংলা | EN"}</b></button>
+      </div>
+      <div class="card c glow" style="margin-top:12px;min-height:220px" data-a="flipVocab">
+        <span class="tag">${S.vocabFlip ? "MEANING" : "WORD"}</span>
+        ${!S.vocabFlip ? `
+          <h1 style="font-size:40px;margin:12px 0 4px">${w.w}</h1>
+          <div style="color:var(--cy);font-size:19px">${w.ipa}</div>
+          <p class="mu" style="margin-top:18px">Tap card to flip</p>
+        ` : `
+          <h2 style="margin:10px 0">${w.w}</h2>
+          <p style="margin:8px 0"><b>EN:</b> ${w.en}</p>
+          <p style="margin:8px 0"><b>বাংলা:</b> ${w.bn}</p>
+          <p style="margin:8px 0"><i>"${w.ex}"</i></p>
+        `}
+      </div>
+      <div class="g g2">
+        <button class="btn o" data-a="speakWord">🔊 Listen</button>
+        <button class="btn" data-a="nextWord">Next →</button>
+      </div>
+    `;
+    return;
+  }
+
+  if (S.tab === "me") {
+    app.innerHTML = `
+      <div class="row sb"><b style="font-size:19px">👤 Profile</b>
+        <button class="pill" data-a="toggleLang"><b>${S.lang==="en"?"EN | বাংলা":"বাংলা | EN"}</b></button>
+      </div>
+      <div class="card glow" style="margin-top:12px">
+        <b>Level ${LV[S.level]}</b>
+        <p class="mu">Track: ${esc(S.track)} • XP: ${S.xp}</p>
+        <div class="row wrap" style="margin-top:8px">
+          ${LV.map((l,i)=>`<button class="pill ${S.level===i?"on":""}" data-a="setLevel" data-v="${i}">${l}</button>`).join("")}
+        </div>
+      </div>
+      <div class="card">
+        <div class="row sb"><b>Theme</b>
+          <button class="pill" data-a="theme">${S.theme==="dark"?"Dark 🌙":"Light ☀️"}</button>
+        </div>
+        <div class="row sb" style="margin-top:10px"><b>Auto Voice Reply</b>
+          <button class="pill ${S.autoVoice?"on":""}" data-a="toggleVoice">${S.autoVoice?"ON":"OFF"}</button>
+        </div>
+      </div>
+    `;
+  }
+}
+
+async function apiPost(path, body) {
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), 60000);
+  try {
+    const r = await fetch(API + path, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+      signal: ctrl.signal
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    return d;
+  } finally {
+    clearTimeout(tm);
+  }
+}
+
+async function sendChat(forcedText = null) {
+  if (S.busy) return;
+  const inp = $("#lcInput");
+  const text = (forcedText ?? (inp ? inp.value : "")).trim();
+  if (!text) return;
+  if (inp) inp.value = "";
+  S.busy = true;
+  S.messages.push({ role: "user", text });
+  setStatus("Thinking… AI উত্তর তৈরি করছে");
+  render();
+
+  try {
+    const res = await apiPost("/api/ai/chat", {
+      message: text,
+      level: LV[S.level],
+      track: S.track,
+      scenario: "Free English conversation practice",
+      lang: S.lang,
+      history: S.messages.slice(-8).map(m => ({ role: m.role === "user" ? "user" : "assistant", text: m.text }))
+    });
+    S.messages.push({
+      role: "ai",
+      text: res.reply || "Good! Tell me more in English.",
+      bn: res.reply_bn || "",
+      fix: res.fix || ""
+    });
+    S.busy = false;
+    render();
+    if (S.autoVoice) speakVoice(res.reply || "Good! Tell me more in English.", "en");
+    else setStatus("Ready • Tap mic or type in English");
+  } catch (e) {
+    S.busy = false;
+    toast("সার্ভার জাগছে বা সমস্যা—একটু পরে আবার পাঠান");
+    S.messages.push({
+      role: "ai",
+      text: "Server is waking up. Please wait a few seconds and try again.",
+      bn: "সার্ভার জাগছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+    });
+    setStatus("Ready • Tap mic or type in English");
+    render();
+  }
+}
+
+async function toggleMic() {
+  if (S.recording) {
+    S.recording = false;
+    try { S.mediaRecorder && S.mediaRecorder.stop(); } catch(e){}
+    render();
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    toast("এই ডিভাইসে মাইক রেকর্ডিং সাপোর্ট করে না—নিচে টাইপ করে লিখুন");
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    S.chunks = [];
+    const rec = new MediaRecorder(stream);
+    S.mediaRecorder = rec;
+    rec.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      setStatus("Transcribing voice…");
+      render();
+      try {
+        const blob = new Blob(S.chunks, { type: "audio/webm" });
+        const fd = new FormData();
+        fd.append("file", blob, "voice.webm");
+        const r = await fetch(API + "/api/ai/transcribe", { method: "POST", body: fd });
+        const d = await r.json();
+        if (!r.ok || !d.text) throw new Error(d.error || "No speech detected");
+        S.recording = false;
+        await sendChat(d.text);
+      } catch (e) {
+        S.recording = false;
+        setStatus("Ready • Tap mic or type in English");
+        toast("ভয়েস বোঝা যায়নি—নিচে টাইপ করে লিখুন");
+        render();
+      }
+    };
+    rec.start();
+    S.recording = true;
+    setStatus("Listening… মাইকে ইংরেজিতে বলুন");
+    render();
+  } catch (e) {
+    toast("মাইক পারমিশন পাওয়া যায়নি—নিচে টাইপ করুন");
+  }
+}
+
+async function endSession() {
+  stopSpeak();
+  const dur = Math.max(1, Math.round((Date.now() - S.sessionStart) / 60000));
+  if (!S.messages.length) {
+    toast("আগে অন্তত एकবার কথা বলুন বা লিখুন");
+    return;
+  }
+  setStatus("Generating Report…");
+  try {
+    const r = await apiPost("/api/ai/report", {
+      level: LV[S.level],
+      duration_min: dur,
+      transcript: S.messages.map(m => ({ role: m.role === "user" ? "user" : "assistant", text: m.text }))
+    });
+    S.report = r;
+    S.xp += Number(r.xp || 60);
+    S.screen = "report";
+    render();
+  } catch (e) {
+    toast("রিপোর্ট তৈরিতে সমস্যা হয়েছে");
+    setStatus("Ready • Tap mic or type in English");
+  }
+}
+
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-a]");
+  if (!el) return;
+  const a = el.dataset.a, v = el.dataset.v;
+  try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); } catch(e){}
+
+  if (a === "toggleLang") { S.lang = S.lang === "en" ? "bn" : "en"; render(); }
+  else if (a === "theme") { S.theme = S.theme === "dark" ? "light" : "dark"; render(); }
+  else if (a === "tab") {
+    if (v === "live") { S.screen = "live"; S.tab = "live"; S.sessionStart = Date.now(); }
+    else { S.screen = "home"; S.tab = v; }
+    render();
+  }
+  else if (a === "goHome") { stopSpeak(); S.screen = "home"; S.tab = "home"; render(); }
+  else if (a === "setLevel") { S.level = +v; render(); }
+  else if (a === "setTrack") { S.track = v; render(); }
+  else if (a === "toggleVoice") { S.autoVoice = !S.autoVoice; render(); }
+  else if (a === "sendChat") { sendChat(); }
+  else if (a === "quick") { sendChat(v); }
+  else if (a === "mic") { toggleMic(); }
+  else if (a === "endSession") { endSession(); }
+  else if (a === "fixGrammar") {
+    const inp = $("#gIn");
+    S.grammarInput = inp ? inp.value.trim() : S.grammarInput;
+    toast("AI ঠিক করছে…");
+    try {
+      S.grammarResult = await apiPost("/api/ai/grammar", { text: S.grammarInput, level: LV[S.level] });
+      render();
+    } catch (err) { toast("সার্ভার জায়গা করছে—একটু পরে চেষ্টা করুন"); }
+  }
+  else if (a === "gTab") { S.grammarTab = +v; render(); }
+  else if (a === "flipVocab") { S.vocabFlip = !S.vocabFlip; render(); }
+  else if (a === "nextWord") { S.vocabIdx++; S.vocabFlip = false; render(); }
+  else if (a === "speakWord") {
+    const words = ["reliable","achieve","deadline"];
+    speakVoice(words[S.vocabIdx % words.length], "en");
+  }
+});
+
 render();
