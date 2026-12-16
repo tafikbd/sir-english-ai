@@ -1,7 +1,7 @@
 import os, json, hmac, hashlib, time, sqlite3, asyncio, logging, secrets, urllib.parse
 from aiohttp import web
 import edge_tts
-from groq import Groq
+import aiohttp
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import Application, CommandHandler
 
@@ -15,7 +15,7 @@ FRONT = os.getenv("FRONTEND_URL", "https://tafikbd.github.io/sir-english-ai/")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "llama-3.3-70b-versatile")
 STT_MODEL = os.getenv("STT_MODEL", "whisper-large-v3-turbo")
 VOICE = os.getenv("TTS_VOICE", "en-US-JennyNeural")
-groq = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
+groq = GROQ_KEY or None
 tg_app = None
 
 def db():
@@ -66,13 +66,22 @@ def add_xp(uid, n, minutes=0):
         c.execute("UPDATE users SET xp=xp+?,minutes=minutes+?,streak=?,last_day=? WHERE uid=?", (n, minutes, st, day, uid))
 
 # ---------- AI helpers ----------
-def _chat(messages, json_mode=False, temp=0.6):
-    if not groq: raise web.HTTPServiceUnavailable(text="GROQ_API_KEY missing")
-    kw = {"response_format": {"type": "json_object"}} if json_mode else {}
-    r = groq.chat.completions.create(model=CHAT_MODEL, messages=messages, temperature=temp, max_tokens=700, **kw)
-    return r.choices[0].message.content
+async def groq_post(path, **kw):
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as ses:
+        async with ses.post("https://api.groq.com/openai/v1" + path, headers={"Authorization": "Bearer " + GROQ_KEY}, **kw) as r:
+            txt = await r.text()
+            if r.status >= 400:
+                logging.error("groq %s %s", r.status, txt[:300])
+                raise web.HTTPBadGateway(text=f"groq {r.status}: {txt[:200]}")
+            return json.loads(txt)
 async def ai(messages, json_mode=False):
-    out = await asyncio.to_thread(_chat, messages, json_mode)
+    if not GROQ_KEY: raise web.HTTPServiceUnavailable(text="GROQ_API_KEY missing")
+    p = {"model": CHAT_MODEL, "messages": messages, "temperature": 0.6, "max_tokens": 700}
+    if json_mode: p["response_format"] = {"type": "json_object"}
+    try: r = await groq_post("/chat/completions", json=p)
+    except web.HTTPException: raise
+    except Exception as e: raise web.HTTPBadGateway(text="chat: " + type(e).__name__ + ": " + str(e)[:150])
+    out = r["choices"][0]["message"]["content"]
     return json.loads(out) if json_mode else out
 async def body(req):
     try: return await req.json()
@@ -116,13 +125,14 @@ async def h_transcribe(r):
     if len(data) < 1500: return web.json_response({"text": ""})
     if len(data) > 8_000_000: raise web.HTTPRequestEntityTooLarge(8_000_000, len(data))
     mt = {"webm": "audio/webm", "m4a": "audio/mp4", "ogg": "audio/ogg"}.get(name.rsplit(".", 1)[-1].lower(), "audio/webm")
-    def run():
-        return groq.audio.transcriptions.create(file=(name, data, mt), model=STT_MODEL, response_format="json", temperature=0, prompt="English speaking practice, may include Bengali words.").text
-    try: txt = await asyncio.to_thread(run)
+    fd = aiohttp.FormData(); fd.add_field("file", data, filename=name, content_type=mt)
+    for k, v in (("model", STT_MODEL), ("response_format", "json"), ("temperature", "0")): fd.add_field(k, v)
+    try: r = await groq_post("/audio/transcriptions", data=fd)
+    except web.HTTPException: raise
     except Exception as e:
         logging.exception("stt")
-        raise web.HTTPBadGateway(text="stt: " + str(e)[:200])
-    return web.json_response({"text": txt.strip()})
+        raise web.HTTPBadGateway(text="stt: " + type(e).__name__ + ": " + str(e)[:150])
+    return web.json_response({"text": r.get("text", "").strip()})
 
 async def h_grammar(r):
     uid = auth(r); d = await body(r); s = str(d.get("text", ""))[:500]
