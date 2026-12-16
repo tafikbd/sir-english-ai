@@ -113,7 +113,7 @@
   <img id="stPrev" class="prev hide" alt="">
   <div class="acts hide" id="stPicActs">
    <button class="btn sm" data-pa="read">📖 Read text • লেখা পড়ো</button><button class="btn sm" data-pa="describe">🗣 Describe in English</button>
-   <button class="btn sm" data-pa="words">📚 Vocabulary from image</button><button class="btn sm" data-pa="translate">🇧🇩 বাংলায় অনুবাদ</button>
+   <button class="btn sm" data-pa="words">📚 Vocabulary from image</button><button class="btn sm" data-pa="translate">🌐 Translate • আমার ভাষায়</button>
    <button class="btn sm" data-pa="homework">✏️ Homework help</button><button class="btn sm" data-pa="speak">🎤 Speaking task</button></div></div>
   <div id="stPicOut"></div>
  </div>
@@ -125,7 +125,7 @@
   <div class="acts hide" id="stPdfActs">
    <button class="btn sm" data-fa="summary">📝 Summary • সারাংশ</button><button class="btn sm" data-fa="words">📚 Key words</button>
    <button class="btn sm" data-fa="quiz">🧠 Quiz me</button><button class="btn sm" data-fa="simplify">🪄 Simplify • সহজ করো</button>
-   <button class="btn sm" data-fa="bn">🇧🇩 বাংলা অনুবাদ</button><button class="btn sm" data-fa="grammar">✍️ Grammar notes</button></div>
+   <button class="btn sm" data-fa="bn">🌐 Translate • আমার ভাষায়</button><button class="btn sm" data-fa="grammar">✍️ Grammar notes</button></div>
   <div class="row hide" id="stAsk"><input id="stQ" placeholder="Ask about this file... • প্রশ্ন করুন"><button class="btn sm" id="stQBtn" style="flex:0">➤</button></div></div>
   <div id="stPdfOut"></div>
  </div>
@@ -147,6 +147,35 @@
   <div class="card"><b>🗂 Saved Notes • সংরক্ষিত নোট</b><div id="bkNotes"></div></div></div>
  <div id="tl-backup" class="hide"><div class="card"><b>💾 Backup & Restore • ব্যাকআপ</b><p class="mu">আপনার ভোকাব, ভুল, নোট, রোডম্যাপ সব এক জায়গায়। সার্ভার রিসেট হলেও হারাবে না।</p>
   <button class="btn" id="bkCopy">⧉ Copy backup • ব্যাকআপ কপি</button><br><br><textarea id="bkText" rows="5" placeholder="Paste backup here to restore • রিস্টোরের জন্য পেস্ট করুন"></textarea><br><br><button class="btn ghost" id="bkRestore">♻️ Restore • ফিরিয়ে আনুন</button></div></div>
+</section>
+<div id="langModal" class="modal hide"><div class="sheet"><div class="row" style="margin-bottom:8px"><b>🌍 Language • ভাষা</b><button class="btn ghost sm" id="langX" style="flex:0">✕</button></div><div id="langList"></div></div></div>
+
+<div id="callUI" class="callui hide">
+ <div class="cu-top"><span id="cuTime">00:00</span><span id="cuState" class="pill">●</span><button class="btn ghost sm" id="cuCap" style="flex:0">CC</button></div>
+ <div class="cu-mid"><div class="orb" id="orb"><i></i><i></i><i></i></div><h2 id="cuName">Maya</h2><p class="mu" id="cuHint">…</p>
+  <div class="cu-cap" id="cuAI"></div><div class="cu-cap me" id="cuMe"></div></div>
+ <div class="cu-bar"><button class="cu-b" id="cuMute">🎙<small>Mute</small></button><button class="cu-b" id="cuHelp">💡<small>Help</small></button><button class="cu-b" id="cuRepeat">🔁<small>Repeat</small></button><button class="cu-b" id="cuSlow">🐢<small>Slow</small></button><button class="cu-b end" id="cuEnd">📞<small>End</small></button></div>
+</div>
+<div id="callRep" class="modal hide"><div class="sheet" id="callRepBox"></div></div>
+
+<section class="scr" id="s-path">
+ <h1>🗺 Learning Path <span class="tag">NEW</span></h1><p class="mu" id="pthSub">ধাপে ধাপে A1 থেকে C2 • Step by step A1 → C2</p>
+ <div class="card"><div class="row"><b id="pthPct">0%</b><span class="mu" id="pthCnt"></span></div><div class="bar"><i id="pthBar" style="width:0"></i></div></div>
+ <div id="pthLv"></div><div id="pthList"></div><div id="pthBox"></div>
+</section>
+
+<section class="scr" id="s-skills">
+ <h1>🧩 Skills <span class="tag">NEW</span></h1><p class="mu">Idioms • Phrasebook • Writer • Spelling • Tongue twisters</p>
+ <div class="tabs" id="skTabs"><button data-t="idiom" class="on">🔤</button><button data-t="phrase">🏪</button><button data-t="writer">✉️</button><button data-t="spell">🔠</button><button data-t="twist">🌀</button><button data-t="err">⚠️</button></div>
+ <div id="sk-idiom"><div class="card"><b>🔤 Idioms • Phrasal Verbs • Collocations</b>
+  <div id="idCat" style="margin:8px 0"></div><div class="row"><input id="idTopic" placeholder="Topic (work, travel...)"><button class="btn sm" id="idGo" style="flex:0;white-space:nowrap">✨ Go</button></div><div id="idOut"></div></div></div>
+ <div id="sk-phrase" class="hide"><div class="card"><b>🏪 Situation Phrasebook</b><div id="phChips" style="margin:8px 0"></div><div id="phOut"></div></div></div>
+ <div id="sk-writer" class="hide"><div class="card"><b>✉️ Smart Writer</b><div id="wrType" style="margin:8px 0"></div>
+  <textarea id="wrIn" rows="4" placeholder="Write your points in any language • আপনার পয়েন্ট লিখুন"></textarea><br><br><button class="btn" id="wrGo">✨ Write it in English</button><div id="wrOut"></div></div></div>
+ <div id="sk-spell" class="hide"><div class="card"><b>🔠 Spelling Practice</b><p class="mu">শুনুন, তারপর বানান লিখুন • Listen, then type the spelling.</p>
+  <div class="row"><button class="btn ghost" id="spPlay">🔊 Play</button><button class="btn ghost" id="spNext">↻ New word</button></div><br><input id="spIn" placeholder="Type the word..." autocomplete="off" autocapitalize="off" spellcheck="false"><br><br><button class="btn" id="spCheck">Check</button><div id="spOut"></div></div></div>
+ <div id="sk-twist" class="hide"><div class="card"><b>🌀 Tongue Twisters</b><p class="mu">Tap one → practice in Shadowing.</p><div id="twList"></div></div></div>
+ <div id="sk-err" class="hide"><div class="card"><b>⚠️ Common Mistakes</b><div id="erList"></div></div></div>
 </section>
 <nav id="nav"></nav>
 <script src="app.js"></script></body></html>
