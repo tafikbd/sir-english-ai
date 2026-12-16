@@ -2,3 +2,4 @@ aiohttp>=3.9
 python-telegram-bot>=21.0
 groq>=0.9
 edge-tts>=6.1
+pypdf>=4.0
