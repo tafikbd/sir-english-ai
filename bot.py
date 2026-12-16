@@ -1,4 +1,4 @@
-import os, json, hmac, hashlib, time, sqlite3, asyncio, logging, secrets, urllib.parse
+import re, os, json, hmac, hashlib, time, sqlite3, asyncio, logging, secrets, urllib.parse
 from aiohttp import web
 import edge_tts
 import aiohttp, base64, io, mimetypes
@@ -87,22 +87,37 @@ async def pick_model():
     ok = [i for i in ids if not any(b in i for b in ("whisper", "tts", "guard", "orpheus", "playai"))]
     if ok: return ok[0]
     raise web.HTTPBadGateway(text="no chat model available: " + ", ".join(ids)[:150])
+def parse_json(out):
+    try: return json.loads(out)
+    except Exception:
+        m = re.search(r"\{.*\}", out, re.S)
+        if m: return json.loads(m.group(0))
+        raise ValueError("no json")
 async def ai(messages, json_mode=False):
     if not GROQ_KEY: raise web.HTTPServiceUnavailable(text="GROQ_API_KEY missing")
-    for attempt in (0, 1):
+    use_json = json_mode; picked = False
+    for attempt in range(3):
         p = {"model": MODEL["m"] or CHAT_MODEL, "messages": messages, "temperature": 0.6, "max_tokens": 700}
-        if json_mode: p["response_format"] = {"type": "json_object"}
+        if use_json: p["response_format"] = {"type": "json_object"}
         if "gpt-oss" in p["model"]: p["reasoning_effort"] = "low"; p["max_tokens"] = 1000
         try:
             r = await groq_post("/chat/completions", json=p); break
         except web.HTTPBadGateway as e:
-            if attempt == 0 and ("groq 404" in (e.text or "") or "model" in (e.text or "").lower()):
-                MODEL["m"] = await pick_model(); logging.info("using model %s", MODEL["m"]); continue
+            t = e.text or ""
+            if use_json and ("failed_generation" in t or "Failed to generate" in t):
+                use_json = False
+                if messages and messages[0]["role"] == "system":
+                    messages = [{"role": "system", "content": messages[0]["content"] + " Output ONLY one valid JSON object, no other text."}] + messages[1:]
+                continue
+            if not picked and ("groq 404" in t or "model_not_found" in t):
+                MODEL["m"] = await pick_model(); picked = True; logging.info("using model %s", MODEL["m"]); continue
             raise
         except web.HTTPException: raise
         except Exception as e: raise web.HTTPBadGateway(text="chat: " + type(e).__name__ + ": " + str(e)[:150])
-    out = r["choices"][0]["message"]["content"]
-    return json.loads(out) if json_mode else out
+    else:
+        raise web.HTTPBadGateway(text="chat failed after retries")
+    out = r["choices"][0]["message"]["content"] or ""
+    return parse_json(out) if json_mode else out
 async def body(req):
     try: return await req.json()
     except Exception: raise web.HTTPBadRequest(text="bad json")
