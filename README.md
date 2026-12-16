@@ -37,6 +37,22 @@ Mobile-first Telegram Mini App / web app. The frontend is plain HTML, CSS and Va
 - Word of the Day, one-tap "Save note" for AI results (synced in user data).
 - Backend: `/api/ai/upload` accepts `analyze=1` for audio and returns real audio duration.
 
+## v3 additions (Tools tab)
+
+- Pronunciation shadowing: AI sentences, listen/slow, record, word-by-word match score (transcript-based).
+- Translator EN↔বাংলা with alternative phrasing, Dictionary with IPA/Bengali/synonyms, add-to-vocab.
+- Mistake Notebook and Saved Notes viewer. Backup/Restore (copy/paste JSON).
+- Backend `/api/ai/gen` kinds: `translate`, `define`, `sentences`.
+
+## v4 additions
+
+- **18 languages** (bn, en, hi, ur, ar, es, fr, de, pt, ru, tr, id, ms, zh, ja, ko, ta, ne): header language picker (🌍), core UI translated, Maya's explanations/feedback/translations written in the learner's language (`X-NL` header → backend), native TTS voices, RTL for Arabic/Urdu. Remaining fixed Bengali text is hidden automatically in non-Bengali languages.
+- **Live Call Pro**: full-screen call with orb states, adaptive voice-activity detection (noise calibration, waits for pauses), hallucination filter, live captions, mute/help/repeat/slow/interrupt, short human teacher replies (`call:true`), automatic call report (score, fixes, new words, save to notebook).
+- **Learning Path**: serial A1→C2, 36 units × 4 steps (Lesson → Quiz → Speak → Write), unlocks in order.
+- **Skills**: idioms/phrasal verbs/collocations, situation phrasebook, smart writer, spelling, tongue twisters, common mistakes.
+- Robustness: API retry with server-wake handling, session re-auth, offline notices, safe storage, 15 real badges, XP levels.
+- New `/api/ai/gen` kinds: `speakq`, `idioms`, `phrasebook`, `email`, `callsum`.
+
 ## Environment variables (Render)
 
 Required for full AI features:
