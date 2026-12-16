@@ -30,6 +30,13 @@ Mobile-first Telegram Mini App / web app. The frontend is plain HTML, CSS and Va
 - Progress history, earned badges and leaderboard from recorded XP events (no fabricated learner records).
 - Server-issued signed anonymous browser sessions; Telegram Mini App `initData` HMAC validation; request rate limits; server-side quiz scoring; protected admin overview.
 
+## v2 additions
+
+- New logo (SVG, header + onboarding), refreshed gold/violet/pink theme, fixed oval progress ring.
+- **Studio** tab: Voice analysis (record or audio file → transcript, fluency/grammar/vocab scores, corrected + natural version), Picture analysis (camera/gallery → read text, describe, vocabulary, Bengali translation, homework help, speaking task), PDF/Text analysis (summary, key words, quiz, simplify, Bengali translation, grammar notes, free Q&A).
+- Word of the Day, one-tap "Save note" for AI results (synced in user data).
+- Backend: `/api/ai/upload` accepts `analyze=1` for audio and returns real audio duration.
+
 ## Environment variables (Render)
 
 Required for full AI features:
