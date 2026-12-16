@@ -28,15 +28,15 @@ async function hdr(){const h={};if(TG&&TG.initData)h["X-Init-Data"]=TG.initData;
 async function api(p,body,raw){try{const h=await hdr();let o={headers:h};if(body instanceof FormData){o.method="POST";o.body=body}else if(body){o.method="POST";h["Content-Type"]="application/json";o.body=JSON.stringify(body)}
  const r=await fetch(API+p,o);if(!r.ok){let m="";try{m=(await r.text()).slice(0,120)}catch(_){}throw new Error(r.status+" "+m)}return raw?r:await r.json()}catch(e){toast(t("netErr")+" ("+p+") "+e.message);throw e}}
 // ---- router ----
-const NAV=[["home","🏠","home"],["coach","🎙️","coach"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["role","🎭","role"],["pitch","⏱","pitch"],["listen","🎧","listen"],["write","📝","write"],["academy","🎓","academy"],["exam","📋","exam"],["lab","🧪","lab"],["prog","📊","prog"]];
-const SCR={home:"s-home",coach:"s-coach",grammar:"s-grammar",vocab:"s-vocab",role:"s-role",pitch:"s-pitch",listen:"s-listen",write:"s-write",academy:"s-academy",exam:"s-exam",lab:"s-lab",prog:"s-prog"};
+const NAV=[["home","🏠","home"],["coach","🎙️","coach"],["studio","🎛️","studio"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["role","🎭","role"],["pitch","⏱","pitch"],["listen","🎧","listen"],["write","📝","write"],["academy","🎓","academy"],["exam","📋","exam"],["lab","🧪","lab"],["prog","📊","prog"]];
+const SCR={home:"s-home",studio:"s-studio",coach:"s-coach",grammar:"s-grammar",vocab:"s-vocab",role:"s-role",pitch:"s-pitch",listen:"s-listen",write:"s-write",academy:"s-academy",exam:"s-exam",lab:"s-lab",prog:"s-prog"};
 let cur="home";
 function go(n){if(!S.done&&!["onb","pers","place"].includes(n))return;if(V.call&&n!=="coach")endCall();cur=n;$$(".scr").forEach(s=>s.classList.remove("on"));
  const id=SCR[n]||"s-"+n;$("#"+id).classList.add("on");$("#nav").style.display=S.done?"flex":"none";$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.n===n));
- if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();if(n==="academy")renderAcademy();if(n==="exam")renderExam();if(n==="lab")renderLab();window.scrollTo(0,0)}
+ if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();if(n==="academy")renderAcademy();if(n==="exam")renderExam();if(n==="lab")renderLab();if(n==="studio")renderStudio();window.scrollTo(0,0)}
 function buildNav(){$("#nav").innerHTML=NAV.map(([n,i,k])=>`<button data-n="${n}" class="${n===cur?"on":""}"><span>${i}</span>${t(k)}</button>`).join("");$$("#nav button").forEach(b=>b.onclick=()=>go(b.dataset.n))}
 let U={xp:0,minutes:0,streak:0,rank:"-",cefr:S.cefr};
-async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona,lessons:S.lessons,exams:S.exams,mem:S.mem,memOn:S.memOn,mode:S.mode,roadmap:S.roadmap}});renderHome()}catch(e){}}
+async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona,lessons:S.lessons,exams:S.exams,mem:S.mem,memOn:S.memOn,mode:S.mode,roadmap:S.roadmap,notes:S.notes}});renderHome()}catch(e){}}
 // ---- onboarding ----
 const GOALS=[["Job & Career","চাকরি ও ক্যারিয়ার"],["Speaking Fluently","সাবলীলভাবে কথা বলা"],["Exam Preparation","পরীক্ষার প্রস্তুতি"],["Daily Conversation","দৈনন্দিন কথোপকথন"]];
 function chips(el,items,key,fmt){$(el).innerHTML=items.map(i=>`<span class="chip ${S[key]==i[0]?"sel":""}" data-v="${i[0]}">${fmt(i)}</span>`).join("");$$(el+" .chip").forEach(c=>c.onclick=()=>{S[key]=isNaN(c.dataset.v)?c.dataset.v:+c.dataset.v;save();chips(el,items,key,fmt)})}
@@ -52,14 +52,14 @@ function showQ(){const i=QA.length;if(i>=QS.length)return finishQ();$("#qBar").s
 async function finishQ(){try{const r=await api("/api/quiz/score",{answers:QA});S.cefr=r.cefr;toast(`${r.score}/${r.total} → ${r.cefr} (estimate)`)}catch(e){}S.done=true;save();go("home");sync()}
 $("#skipPlace").onclick=()=>{S.done=true;save();go("home");sync()};
 // ---- home ----
-const PLAN=[["Speaking Practice","কথা বলার অনুশীলন","coach",10],["Learn New Words","নতুন শব্দ শিখো","vocab",8],["Grammar Fix","গ্রামার","grammar",7],["Listening (Maya reads aloud)","শোনার অনুশীলন","coach",5]];
-const QUICK=[["🎙","Speaking","coach"],["📚","Vocabulary","vocab"],["✍️","Grammar","grammar"],["🎧","Listening","listen"],["📝","Writing","write"],["🔊","Pronunciation","pitch"],["📖","Reading","listen"],["🧪","Test","place"]];
+const PLAN=[["Speaking Practice","কথা বলার অনুশীলন","coach",10],["Photo / PDF Analysis","ছবি ও PDF বিশ্লেষণ","studio",5],["Learn New Words","নতুন শব্দ শিখো","vocab",8],["Grammar Fix","গ্রামার","grammar",7],["Listening (Maya reads aloud)","শোনার অনুশীলন","coach",5]];
+const QUICK=[["🎙","Speaking","coach"],["📚","Vocabulary","vocab"],["✍️","Grammar","grammar"],["🎧","Listening","listen"],["📝","Writing","write"],["🔊","Pronunciation","pitch"],["📖","Reading","listen"],["🎛️","Studio","studio"],["🖼","Picture","studio"],["📄","PDF","studio"],["🧪","Test","place"]];
 function today(){return new Date().toISOString().slice(0,10)}
 function renderHome(){const m=S.hist.filter(h=>h.d===today()).reduce((a,h)=>a+h.m,0),p=Math.min(100,Math.round(m/S.mins*100));
  $("#hCefr").textContent=S.cefr;$("#hRing").style.setProperty("--p",p+"%");$("#hPct").textContent=p+"%";$("#hGoalTx").textContent=(S.lang==="bn"?"আজকের লক্ষ্য ":"Daily Goal ")+m+" / "+S.mins+" min";
- $("#hStreak").textContent=U.streak||0;$("#hXp").textContent=U.xp||0;$("#hMin").textContent=U.minutes||0;$("#hHi").textContent=`Hi ${S.name}! Let's continue. ${S.lang==="bn"?"আজ আমরা নতুন কিছু শিখবো!":""}`;
+ dailyWord();$("#hStreak").textContent=U.streak||0;$("#hXp").textContent=U.xp||0;$("#hMin").textContent=U.minutes||0;$("#hHi").textContent=`Hi ${S.name}! Let's continue. ${S.lang==="bn"?"আজ আমরা নতুন কিছু শিখবো!":""}`;
  $("#plan").innerHTML=PLAN.map((x,i)=>`<div class="card row" data-g="${x[2]}"><div><b>${x[0]}</b><br><span class="mu">${x[1]}</span></div><span>${x[3]} min ›</span></div>`).join("");$$("#plan [data-g]").forEach(c=>c.onclick=()=>go(c.dataset.g));
- $("#quick").innerHTML=QUICK.map(q=>`<span class="chip" data-g="${q[2]}">${q[0]}<br>${q[1]}</span>`).join("");$$("#quick [data-g]").forEach(c=>c.onclick=()=>c.dataset.g==="place"?(go("place"),loadQuiz()):go(c.dataset.g))}
+ $("#quick").innerHTML=QUICK.map(q=>`<span class="chip" data-g="${q[2]}" data-t="${q[1]}"><b>${q[0]}</b>${q[1]}</span>`).join("");$$("#quick [data-g]").forEach(c=>c.onclick=()=>c.dataset.g==="place"?(go("place"),loadQuiz()):(stTab=c.dataset.t==="Picture"?"pic":c.dataset.t==="PDF"?"pdf":stTab,go(c.dataset.g)))}
 $("#talkMaya").onclick=()=>go("coach");
 function logMin(m){S.hist.push({d:today(),m});if(S.hist.length>200)S.hist.shift();save()}
 // ---- Voice / chat ----
@@ -186,7 +186,7 @@ async function sendFile(f){if(V.busy)return;const q=$("#msgIn").value.trim();$("
   if(r.kind==="audio"){if(!r.text){bubble("assistant","…");setStatus("idle");return}await turn(r.text);return}
   msgs.push({role:"user",content:"(Shared file: "+f.name+") "+(q||"Explain it.")});msgs.push({role:"assistant",content:String(r.reply).slice(0,600)});bubble("assistant",r.reply);logMin(1);setStatus("idle")}catch(e){setStatus("idle")}}
 S.lessons=S.lessons||{};S.exams=S.exams||[];S.mem=S.mem||[];S.memOn=!!S.memOn;S.mode=S.mode||"balanced";S.roadmap=S.roadmap||null;
-Object.assign(T,{exam:["Exams","পরীক্ষা"],lab:["Lab","ল্যাব"]});
+Object.assign(T,{studio:["Studio","স্টুডিও"],exam:["Exams","পরীক্ষা"],lab:["Lab","ল্যাব"]});
 function writeHTML(r){return`<div class="card"><b>Score ${esc(r.score)}/100</b> <span class="mu">(practice estimate)</span></div><div class="card ok"><b>Corrected</b><p>${esc(r.corrected)}</p></div><div class="card pro"><b>Improved</b><p>${esc(r.improved)}</p></div><div class="card"><p>${(r.issues||[]).map(esc).join("<br>")}</p><p>${esc(r.bn)}</p></div>`}
 // ---- Academy ----
 const COURSES={A1:["Greetings & Introductions","Present Simple","Numbers & Time","Family & Friends","Food & Drink","Daily Routine"],A2:["Past Simple","Future Plans","Comparatives","Shopping","Asking Directions","Health & Body"],B1:["Present Perfect","First & Second Conditionals","Passive Voice","Giving Opinions","Travel Problems","Work & Study"],B2:["Reported Speech","Mixed Conditionals","Debating & Agreeing","Phrasal Verbs","Formal Emails","Collocations"],C1:["Inversion","Hedging & Nuance","Academic Style","Idioms","Cohesion & Linking","Presentations"],C2:["Register Shifts","Rhetorical Devices","Subtle Word Differences","Literary Language","Précis & Summary","Negotiation Language"]};
@@ -233,3 +233,47 @@ $("#memClear").onclick=()=>{S.mem=[];save();renderLab();sync()};
 $("#langBtn").onclick=()=>{S.lang=S.lang==="bn"?"en":"bn";save();i18n()};$("#syncBtn").onclick=()=>sync().then(()=>toast("Synced"));
 $("#inName").value=S.name||(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user?TG.initDataUnsafe.user.first_name:"");
 i18n();go(S.done?"home":"onb");if(S.done)sync();
+
+// ================= v2: Studio (Voice • Picture • PDF) =================
+let stTab="voice",stFile=null,stPic=null;
+const PIC_Q={read:"Read all the text visible in this image exactly. Then give a simple English explanation and a short Bengali explanation.",describe:"Describe this image in simple English for a CEFR %L learner (5-6 sentences). Then give the same description in Bengali.",words:"List 8 useful English words for things you see in this image. For each: the word, IPA, Bengali meaning, and a short example sentence.",translate:"Translate any text in this image into Bengali, and explain difficult English words. If there is no text, describe the image in Bengali.",homework:"This may be an English homework or exercise. Solve it step by step, explain each answer in simple English and Bengali, and point out the grammar rule used.",speak:"Create a 60-second English speaking task based on this image: 3 guiding questions and a model answer at CEFR %L. Add Bengali tips."};
+const FILE_Q={summary:"Summarize this text in simple English (6-8 lines) and give a short Bengali summary.",words:"Pick the 10 most useful or difficult English words from this text. Give meaning in simple English, Bengali meaning, and the sentence from the text.",quiz:"Make 5 multiple-choice questions (A-D) from this text with the answer key and a short Bengali explanation after each answer.",simplify:"Rewrite this text in much simpler English for a CEFR %L learner. Keep key facts.",bn:"Translate the main content of this text into clear Bengali.",grammar:"Find 5 useful grammar patterns in this text. Explain each in simple English and Bengali with the original sentence."};
+function stBusy(el){$(el).innerHTML='<div class="card"><span class="spin">⏳</span> Maya is analyzing... • বিশ্লেষণ চলছে</div>'}
+function stCard(title,txt){return `<div class="card"><b>${esc(title)}</b><div class="res">${esc(txt)}</div><div class="row" style="margin-top:10px"><button class="btn ghost sm" data-cp>⧉ Copy</button><button class="btn ghost sm" data-sy>🔊 Listen</button><button class="btn ghost sm" data-sv>💾 Save note</button></div></div>`}
+function stBind(el,title,txt){$$(el+" [data-cp]").forEach(b=>b.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(txt).then(()=>toast("Copied")));
+ $$(el+" [data-sy]").forEach(b=>b.onclick=()=>speakOnly(txt.slice(0,800)));
+ $$(el+" [data-sv]").forEach(b=>b.onclick=()=>{S.notes=S.notes||[];S.notes.unshift({t:title,x:txt.slice(0,1500),d:today()});S.notes=S.notes.slice(0,30);save();toast(t("saved"));sync()})}
+function renderStudio(){$$("#stTabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===stTab));["voice","pic","pdf"].forEach(k=>$("#st-"+k).classList.toggle("hide",k!==stTab))}
+$$("#stTabs button").forEach(b=>b.onclick=()=>{stTab=b.dataset.t;renderStudio()});
+async function upload(file,q,extra){const fd=new FormData();fd.append("file",file,file.name||"file");fd.append("q",q||"");if(extra)for(const k in extra)fd.append(k,extra[k]);return api("/api/ai/upload",fd)}
+// --- Voice ---
+async function analyzeVoice(blob,name){stBusy("#stVoiceOut");
+ try{const r=await upload(blob,"",{analyze:"1"});if(!r.text){$("#stVoiceOut").innerHTML='<div class="card">কোনো কথা পাওয়া যায়নি। আবার চেষ্টা করুন। • No speech detected.</div>';return}
+  const sec=r.duration||Math.max(5,r.text.split(/\s+/).length/2.2);
+  const g=await api("/api/ai/gen",{kind:"speaking",level:S.cefr,transcript:r.text,seconds:sec});
+  const fx=await api("/api/ai/grammar",{text:r.text.slice(0,500)});logMin(2);
+  const m=(l,v)=>`<div>${l} <b>${esc(v)}</b></div><div class="meter"><i style="width:${Math.min(100,+v||0)}%"></i></div>`;
+  $("#stVoiceOut").innerHTML=`<div class="card"><b>📝 Transcript</b><p class="res">${esc(r.text)}</p><button class="btn ghost sm" data-sy>🔊 Hear corrected</button></div>`+
+  `<div class="card"><b>📊 ${esc(g.band||"-")} <span class="mu">(estimate)</span></b><br>${m("Fluency",g.fluency)}${m("Grammar",g.grammar)}${m("Vocabulary",g.vocabulary)}${m("Coherence",g.coherence)}<span class="pill">${esc(g.wpm)} wpm</span><span class="pill">${esc(g.words)} words</span></div>`+
+  `<div class="card ok"><b>✅ Correct</b><p>${esc(fx.correct)}</p></div><div class="card nat"><b>💬 Natural</b><p>${esc(fx.natural)}</p></div><div class="card"><p>${esc(g.feedback)}</p><p class="mu">${esc(g.bn)}</p><p class="mu">${esc(fx.bn)}</p><p class="mu">Transcript-based estimate — মাইক্রো-উচ্চারণ নয়।</p></div>`;
+  $$("#stVoiceOut [data-sy]").forEach(b=>b.onclick=()=>speakOnly(fx.correct))}catch(e){$("#stVoiceOut").innerHTML=""}}
+let stP=null;
+$("#stRec").onclick=async()=>{if(!stP){stP=await record({auto:false,wave:"#stWave"});if(!stP)return;$("#stRec").textContent="⏹ Stop & Analyze • থামান";$("#stRec").classList.add("gold");return}
+ const p=stP;stP=null;if(p.rec.state==="recording")p.rec.stop();const x=await p.done;stopMicTracks();$("#stRec").textContent="🎙 Tap to Record • রেকর্ড শুরু";$("#stRec").classList.remove("gold");
+ const ext=x.blob.type.includes("mp4")?"m4a":x.blob.type.includes("ogg")?"ogg":"webm";analyzeVoice(new File([x.blob],"rec."+ext,{type:x.blob.type}))};
+$("#stAudioDrop").onclick=()=>$("#stAudioIn").click();$("#stAudioIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)analyzeVoice(f)};
+// --- Picture ---
+const pickPic=async f=>{if(!f)return;stPic=await shrink(f);stPic=new File([stPic],"photo.jpg",{type:"image/jpeg"});const u=URL.createObjectURL(stPic);$("#stPrev").src=u;$("#stPrev").classList.remove("hide");$("#stPicActs").classList.remove("hide");$("#stPicOut").innerHTML=""};
+$("#stCam").onclick=()=>$("#stCamIn").click();$("#stGal").onclick=()=>$("#stGalIn").click();
+$("#stCamIn").onchange=e=>{pickPic(e.target.files[0]);e.target.value=""};$("#stGalIn").onchange=e=>{pickPic(e.target.files[0]);e.target.value=""};
+$$("[data-pa]").forEach(b=>b.onclick=async()=>{if(!stPic)return;stBusy("#stPicOut");try{const r=await upload(stPic,PIC_Q[b.dataset.pa].replace("%L",S.cefr));logMin(1);$("#stPicOut").innerHTML=stCard(b.textContent.trim(),r.reply);stBind("#stPicOut",b.textContent.trim(),r.reply)}catch(e){$("#stPicOut").innerHTML=""}});
+// --- PDF / Text ---
+$("#stPdfDrop").onclick=()=>$("#stPdfIn").click();
+$("#stPdfIn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;stFile=f;$("#stPdfName").textContent="📎 "+f.name+" ("+Math.round(f.size/1024)+" KB)";$("#stPdfActs").classList.remove("hide");$("#stAsk").classList.remove("hide");$("#stPdfOut").innerHTML=""};
+async function askFile(q,title){if(!stFile)return;stBusy("#stPdfOut");try{const r=await upload(stFile,q);logMin(2);$("#stPdfOut").innerHTML=stCard(title,r.reply);stBind("#stPdfOut",title,r.reply)}catch(e){$("#stPdfOut").innerHTML=""}}
+$$("[data-fa]").forEach(b=>b.onclick=()=>askFile(FILE_Q[b.dataset.fa].replace("%L",S.cefr),b.textContent.trim()));
+$("#stQBtn").onclick=()=>{const q=$("#stQ").value.trim();if(q){$("#stQ").value="";askFile(q,"❓ "+q)}};$("#stQ").onkeydown=e=>e.key==="Enter"&&$("#stQBtn").click();
+// ================= v2: Daily word, Saved notes =================
+const DW=[["Persevere","/ˌpɜːsɪˈvɪər/","অধ্যবসায়ের সাথে চালিয়ে যাওয়া","Persevere even when English feels hard."],["Eloquent","/ˈeləkwənt/","বাকপটু","She gave an eloquent speech."],["Curious","/ˈkjʊəriəs/","কৌতূহলী","Stay curious and keep asking questions."],["Genuine","/ˈdʒenjuɪn/","আন্তরিক • খাঁটি","He gave me a genuine smile."],["Reliable","/rɪˈlaɪəbl/","নির্ভরযোগ্য","A reliable friend never leaves you."],["Ambition","/æmˈbɪʃn/","উচ্চাকাঙ্ক্ষা","Her ambition is to become a doctor."],["Grateful","/ˈɡreɪtfl/","কৃতজ্ঞ","I am grateful for your help."]];
+function dailyWord(){const w=DW[Math.floor(Date.now()/864e5)%DW.length];$("#dailyWord").innerHTML=`<small class="mu">🌟 Word of the Day • আজকের শব্দ</small><h2 style="margin:4px 0">${w[0]} <small class="mu">${w[1]}</small></h2><div>${w[2]}</div><p class="mu">${w[3]}</p><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="dwSay">🔊</button><button class="btn ghost sm" id="dwAdd">＋ Vocab</button></div>`;
+ $("#dwSay").onclick=()=>speakOnly(w[0]+". "+w[3]);$("#dwAdd").onclick=()=>{if(!deck().some(c=>c.w===w[0])){S.vocab.push({w:w[0],ph:w[1],bn:w[2],ex:w[3],due:0,iv:0});save();sync()}toast(t("saved"))}}
