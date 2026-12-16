@@ -16,31 +16,39 @@ soon:["Academy, Exams, Learning Lab and File Help are not built yet.","অ্য
 listening:["Listening...","শুনছি..."],thinking:["Maya is thinking...","মায়া ভাবছে..."],speaking:["Maya is speaking (mic off)","মায়া বলছে (mic বন্ধ)"],idle:["Ready","প্রস্তুত"],netErr:["Server error. Try again.","সার্ভার সমস্যা। আবার চেষ্টা করুন।"],
 home:["Home","হোম"],coach:["Coach","কোচ"],grammar:["Grammar","গ্রামার"],vocab:["Vocab","ভোকাব"],role:["Roleplay","রোলপ্লে"],pitch:["Pitch","পিচ"],academy:["Academy","একাডেমি"],prog:["Progress","প্রগ্রেস"],
 saveM:["Save Mistake • সেভ করুন","সেভ করুন • Save Mistake"],saved:["Saved","সেভ হয়েছে"],why:["Why is it wrong?","কেন ভুল?"]};
-const S=JSON.parse(localStorage.getItem("se")||"null")||{lang:"bn",name:"",goal:"",mins:10,ulang:"bn",done:false,cefr:"A1",vocab:[],mistakes:[],hist:[],persona:"friendly"};
-const save=()=>localStorage.setItem("se",JSON.stringify(S));
-const t=k=>(T[k]||[k,k])[S.lang==="bn"?1:0];
-function i18n(){$$("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));$("#langBtn").textContent=S.lang.toUpperCase();buildNav();renderStatic();
+const S=(()=>{try{return JSON.parse(localStorage.getItem("se")||"null")}catch(e){return null}})()||{lang:"bn",name:"",goal:"",mins:10,ulang:"bn",done:false,cefr:"A1",vocab:[],mistakes:[],hist:[],persona:"friendly"};
+const save=()=>{try{localStorage.setItem("se",JSON.stringify(S))}catch(e){}};
+const t=k=>{const l=S.lang;if(l==="bn")return(T[k]||[k,k])[1];if(l==="en")return(T[k]||[k,k])[0];const i=UI_KEYS.indexOf(k);if(UI[l]&&i>=0&&UI[l][i])return UI[l][i];return String((T[k]||[k,k])[0]).split(" • ")[0]};
+function i18n(){document.documentElement.lang=S.lang;document.documentElement.dir=["ar","ur"].includes(S.lang)?"rtl":"ltr";$$("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));$("#langBtn").textContent=S.lang.toUpperCase();buildNav();renderStatic();
  $("#pSt").textContent=pit.on?"RECORDING":"/ 01:00";$("#callBtn").textContent=t(V.call?"callOff":"callOn");$("#pMic").textContent=t(pit.on?"tapStop":"tapStart")}
 function toast(m){const e=$("#toast");e.textContent=m;e.style.display="block";setTimeout(()=>e.style.display="none",3500)}
 // ---- API ----
 let SESSION=localStorage.getItem("ses")||"";
-async function hdr(){const h={};if(TG&&TG.initData)h["X-Init-Data"]=TG.initData;else{if(!SESSION){const r=await fetch(API+"/api/session",{method:"POST"});SESSION=(await r.json()).session;localStorage.setItem("ses",SESSION)}h["X-Session"]=SESSION}return h}
-async function api(p,body,raw){try{const h=await hdr();let o={headers:h};if(body instanceof FormData){o.method="POST";o.body=body}else if(body){o.method="POST";h["Content-Type"]="application/json";o.body=JSON.stringify(body)}
- const r=await fetch(API+p,o);if(!r.ok){let m="";try{m=(await r.text()).slice(0,120)}catch(_){}throw new Error(r.status+" "+m)}return raw?r:await r.json()}catch(e){toast(t("netErr")+" ("+p+") "+e.message);throw e}}
+async function hdr(){const h={"X-NL":S.lang||"bn"};if(TG&&TG.initData)h["X-Init-Data"]=TG.initData;else{if(!SESSION){const r=await fetch(API+"/api/session",{method:"POST"});SESSION=(await r.json()).session;localStorage.setItem("ses",SESSION)}h["X-Session"]=SESSION}return h}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function api(p,body,raw){let last,reauth=false;if(navigator.onLine===false){toast(S.lang==="bn"?"ইন্টারনেট নেই":"You are offline");throw new Error("offline")}
+ for(let a=0;a<3;a++){try{const h=await hdr();let o={headers:h};if(body instanceof FormData){o.method="POST";o.body=body}else if(body){o.method="POST";h["Content-Type"]="application/json";o.body=JSON.stringify(body)}
+  const r=await fetch(API+p,o);
+  if(r.status===401&&!reauth&&SESSION){reauth=true;SESSION="";try{localStorage.removeItem("ses")}catch(_){}a--;continue}
+  if(!r.ok){let m="";try{m=(await r.text()).slice(0,120)}catch(_){}
+   if([502,503,504].includes(r.status)&&a<2){toast(S.lang==="bn"?"সার্ভার জেগে উঠছে... একটু অপেক্ষা":"Server is waking up... retrying");await sleep(3000*(a+1));continue}
+   throw new Error(r.status+" "+m)}
+  return raw?r:await r.json()}catch(e){last=e;if(e instanceof TypeError&&a<2){await sleep(1500*(a+1));continue}break}}
+ toast(t("netErr")+" ("+p+") "+(last&&last.message||""));throw last}
 // ---- router ----
 const NAV=[["home","🏠","home"],["coach","🎙️","coach"],["studio","🎛️","studio"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["role","🎭","role"],["pitch","⏱","pitch"],["listen","🎧","listen"],["write","📝","write"],["academy","🎓","academy"],["exam","📋","exam"],["lab","🧪","lab"],["tools","🧰","tools"],["prog","📊","prog"]];
 const SCR={home:"s-home",studio:"s-studio",tools:"s-tools",coach:"s-coach",grammar:"s-grammar",vocab:"s-vocab",role:"s-role",pitch:"s-pitch",listen:"s-listen",write:"s-write",academy:"s-academy",exam:"s-exam",lab:"s-lab",prog:"s-prog"};
 let cur="home";
 function go(n){if(!S.done&&!["onb","pers","place"].includes(n))return;if(V.call&&n!=="coach")endCall();cur=n;$$(".scr").forEach(s=>s.classList.remove("on"));
  const id=SCR[n]||"s-"+n;$("#"+id).classList.add("on");$("#nav").style.display=S.done?"flex":"none";$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.n===n));
- if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();if(n==="academy")renderAcademy();if(n==="exam")renderExam();if(n==="lab")renderLab();if(n==="studio")renderStudio();if(n==="tools")renderTools();window.scrollTo(0,0)}
+ if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();if(n==="academy")renderAcademy();if(n==="exam")renderExam();if(n==="lab")renderLab();if(n==="studio")renderStudio();if(n==="tools")renderTools();if(n==="path")renderPath();if(n==="skills")renderSkills();window.scrollTo(0,0)}
 function buildNav(){$("#nav").innerHTML=NAV.map(([n,i,k])=>`<button data-n="${n}" class="${n===cur?"on":""}"><span>${i}</span>${t(k)}</button>`).join("");$$("#nav button").forEach(b=>b.onclick=()=>go(b.dataset.n))}
 let U={xp:0,minutes:0,streak:0,rank:"-",cefr:S.cefr};
-async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona,lessons:S.lessons,exams:S.exams,mem:S.mem,memOn:S.memOn,mode:S.mode,roadmap:S.roadmap,notes:S.notes}});renderHome()}catch(e){}}
+async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona,lessons:S.lessons,exams:S.exams,mem:S.mem,memOn:S.memOn,mode:S.mode,roadmap:S.roadmap,notes:S.notes,path:S.path,calls:S.calls,sp:S.sp}});renderHome()}catch(e){}}
 // ---- onboarding ----
 const GOALS=[["Job & Career","চাকরি ও ক্যারিয়ার"],["Speaking Fluently","সাবলীলভাবে কথা বলা"],["Exam Preparation","পরীক্ষার প্রস্তুতি"],["Daily Conversation","দৈনন্দিন কথোপকথন"]];
 function chips(el,items,key,fmt){$(el).innerHTML=items.map(i=>`<span class="chip ${S[key]==i[0]?"sel":""}" data-v="${i[0]}">${fmt(i)}</span>`).join("");$$(el+" .chip").forEach(c=>c.onclick=()=>{S[key]=isNaN(c.dataset.v)?c.dataset.v:+c.dataset.v;save();chips(el,items,key,fmt)})}
-function renderStatic(){chips("#goals",GOALS,"goal",g=>g[0]+" • "+g[1]);chips("#mins",[5,10,15,30].map(x=>[x]),"mins",x=>x[0]+" min");chips("#langs",[["bn","বাংলা"],["en","English"]],"ulang",x=>x[1]);
+function renderStatic(){chips("#goals",GOALS,"goal",g=>g[0]+" • "+g[1]);chips("#mins",[5,10,15,30].map(x=>[x]),"mins",x=>x[0]+" min");chips("#langs",LANGS.map(l=>[l[0],l[2]+" "+l[1]]),"ulang",x=>x[1]);
  $$("#chips").forEach(()=>{});$("#chips").innerHTML=SC.map(([k,l])=>`<span class="chip ${k===scen?"sel":""}" data-k="${k}">${l}</span>`).join("")+PERS.map(([k,l])=>`<span class="chip ${k===S.persona?"sel":""}" data-p="${k}">${l}</span>`).join("");
  $$("#chips [data-k]").forEach(c=>c.onclick=()=>{scen=c.dataset.k;renderStatic()});$$("#chips [data-p]").forEach(c=>c.onclick=()=>{S.persona=c.dataset.p;save();renderStatic()})}
 const SC=[["daily","Daily Talk"],["school","At School"],["travel","Travel"],["interview","Interview"]],PERS=[["friendly","Friendly"],["strict","Strict"],["partner","Partner"],["interviewer","Interviewer"]];let scen="daily";
@@ -66,9 +74,9 @@ function logMin(m){S.hist.push({d:today(),m});if(S.hist.length>200)S.hist.shift(
 const V={stream:null,rec:null,chunks:[],busy:false,call:false,hands:false,muted:false,barge:false,stopFlag:false,speed:1,audio:null,ctx:null,raf:0,t0:Date.now()};
 let msgs=[],lines=[];
 const wv=el=>{$(el).innerHTML="<i></i>".repeat(28)};wv("#wave");wv("#pWave");
-function setStatus(k){$("#status").textContent="● "+t(k)}
+function setStatus(k){$("#status").textContent="● "+t(k);const o=$("#orb");if(o)o.className="orb "+(k==="idle"?"":k);const cs=$("#cuState");if(cs)cs.textContent="● "+t(k)}
 function note(r){[["✏️",r.fix],["💡",r.bn]].forEach(([i,x])=>{if(x){const d=document.createElement("div");d.className="bub ai";d.style.cssText="font-size:13px;opacity:.9;border-style:dashed";d.textContent=i+" "+x;$("#chatbox").appendChild(d)}});if(r.fix){S.mistakes.push({o:r.fix,c:"",bn:r.bn||""});save()}$("#chatbox").scrollTop=1e9}
-function bubble(role,text){const d=document.createElement("div");d.className="bub "+(role==="user"?"me":"ai");d.textContent=text;$("#chatbox").appendChild(d);$("#chatbox").scrollTop=1e9}
+function bubble(role,text){capt(role,text);const d=document.createElement("div");d.className="bub "+(role==="user"?"me":"ai");d.textContent=text;$("#chatbox").appendChild(d);$("#chatbox").scrollTop=1e9}
 function mime(){return["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||""}
 async function getMic(){if(V.stream&&V.stream.active)return V.stream;V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});return V.stream}
 function stopMicTracks(){if(V.stream){V.stream.getTracks().forEach(x=>x.stop());V.stream=null}cancelAnimationFrame(V.raf)}
@@ -80,13 +88,18 @@ async function record(o){ // o:{auto,wave,onStop}
  const ctx=V.ctx||(V.ctx=new(window.AudioContext||window.webkitAudioContext)());if(ctx.state==="suspended")ctx.resume();
  const an=ctx.createAnalyser();an.fftSize=256;const src=ctx.createMediaStreamSource(st);src.connect(an);animate(an,o.wave||"#wave");
  let spoke=false,last=Date.now(),start=Date.now();const buf=new Uint8Array(an.fftSize);
- const vad=setInterval(()=>{if(!o.auto)return;an.getByteTimeDomainData(buf);let s=0;for(const v of buf)s+=(v-128)**2;const rms=Math.sqrt(s/buf.length);
-  if(rms>6){spoke=true;last=Date.now()}if(spoke&&Date.now()-last>1900)rec.state==="recording"&&rec.stop();if(!spoke&&Date.now()-start>12000)rec.state==="recording"&&rec.stop()},150);
+ let noise=0,nN=0,thr=6,speechMs=0;const tick=100;const vad=setInterval(()=>{if(!o.auto)return;an.getByteTimeDomainData(buf);let s=0;for(const v of buf)s+=(v-128)**2;const rms=Math.sqrt(s/buf.length),now=Date.now();
+  if(now-start<600){noise+=rms;nN++;thr=Math.max(5,(noise/nN)*2.2+2.5);return}
+  if(rms>thr){speechMs+=tick;if(speechMs>=250)spoke=true;last=now}
+  const gap=1300+(speechMs<1800?600:0);
+  if(spoke&&now-last>gap)rec.state==="recording"&&rec.stop();
+  if(!spoke&&now-start>15000)rec.state==="recording"&&rec.stop();
+  if(now-start>45000)rec.state==="recording"&&rec.stop()},tick);
  const done=new Promise(res=>{rec.onstop=()=>{clearInterval(vad);src.disconnect();cancelAnimationFrame(V.raf);res({blob:new Blob(V.chunks,{type:rec.mimeType||m||"audio/webm"}),spoke:o.auto?spoke:true})}});
  rec.start();setStatus("listening");return{rec,done}}
 async function transcribe(blob){const ext=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";const f=new FormData();f.append("file",blob,"a."+ext);return(await api("/api/ai/transcribe",f)).text}
-async function turn(text){bubble("user",text);msgs.push({role:"user",content:text});lines.push(text);setStatus("thinking");
- try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr,memory:S.memOn?S.mem:[]});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);note(r);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
+async function turn(text,hid){if(!hid){bubble("user",text);lines.push(text);if(CU)CU.turns++}msgs.push({role:"user",content:text});setStatus("thinking");
+ try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr,memory:S.memOn?S.mem:[],call:!!V.call});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);note(r);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
 function watchBarge(){let stop=false,iv;getMic().then(st=>{if(stop)return;const ctx=V.ctx||(V.ctx=new(window.AudioContext||window.webkitAudioContext)());const an=ctx.createAnalyser();an.fftSize=256;ctx.createMediaStreamSource(st).connect(an);const b=new Uint8Array(256);let n=0;
  iv=setInterval(()=>{an.getByteTimeDomainData(b);let s=0;for(const v of b)s+=(v-128)**2;n=Math.sqrt(s/256)>22?n+1:0;if(n>=3){V.stopFlag=true;if(V.audio){V.audio.pause();V.audio.dispatchEvent(new Event("ended"))}clearInterval(iv)}},100)}).catch(()=>{});return()=>{stop=true;clearInterval(iv)}}
 async function speak(text){if(V.muted){setStatus("idle");return after()}V.busy=true;V.stopFlag=false;const bg=V.barge&&V.call?watchBarge():null;if(!bg)stopMicTracks();setStatus("speaking");
@@ -96,9 +109,12 @@ async function speak(text){if(V.muted){setStatus("idle");return after()}V.busy=t
  if(bg)bg();V.busy=false;setStatus("idle");after()}
 function after(){if(V.call&&cur==="coach")listenLoop()}
 let fails=0;
-async function listenLoop(){if(!V.call||V.busy)return;const r=await record({auto:true,wave:"#wave"});if(!r){endCall();return}const x=await r.done;if(!V.call)return;if(!x.spoke||x.blob.size<1500)return listenLoop();
- setStatus("thinking");try{const tx=await transcribe(x.blob);fails=0;if(!tx)return listenLoop();await turn(tx)}catch(e){if(++fails>=3){endCall();return}setTimeout(listenLoop,1500)}}
-function endCall(){V.call=false;V.rec&&V.rec.state==="recording"&&V.rec.stop();V.audio&&V.audio.pause();V.busy=false;stopMicTracks();setStatus("idle");$("#callBtn").textContent=t("callOn")}
+async function listenLoop(){if(!V.call||V.busy)return;if(CU&&CU.mute){setStatus("idle");setTimeout(listenLoop,400);return}const r=await record({auto:true,wave:"#wave"});if(!r){endCall();return}const x=await r.done;if(!V.call)return;
+ if(CU&&CU.help){CU.help=false;await turn("(I am stuck. Please give me a very simple sentence starter or two easy options to answer your last question.)",true);return}
+ if(CU&&CU.repeat){CU.repeat=false;await speak(lastAI());return}
+ if(!x.spoke||x.blob.size<1500)return listenLoop();
+ setStatus("thinking");try{const tx=await transcribe(x.blob);fails=0;if(!tx||junk(tx))return listenLoop();await turn(tx)}catch(e){if(++fails>=3){endCall();return}setTimeout(listenLoop,1500)}}
+function endCall(){V.call=false;V.rec&&V.rec.state==="recording"&&V.rec.stop();V.audio&&V.audio.pause();V.busy=false;stopMicTracks();setStatus("idle");$("#callBtn").textContent=t("callOn");callClose()}
 $("#callBtn").onclick=async()=>{if(V.call)return endCall();V.call=true;$("#callBtn").textContent=t("callOff");const g=msgs.length?"":"Hello! I'm Maya, your English coach. How was your day today?";
  if(g){msgs.push({role:"assistant",content:g});bubble("assistant",g);await speak(g)}else listenLoop()};
 $("#handsBtn").onclick=e=>{V.hands=!V.hands;e.target.style.borderColor=V.hands?"#22D3EE":""};
@@ -124,7 +140,7 @@ $("#gBtn").onclick=async()=>{const s=$("#gIn").value.trim();if(!s)return;$("#gSt
   $("#gOut").innerHTML=row("ok","Correct Version",r.correct)+row("nat","Natural Version",r.natural)+row("pro","Professional Version",r.professional)+`<div class="card"><b>বাংলা ব্যাখ্যা</b> <span class="mu">${t("why")}</span><p>${r.bn}</p></div><button class="btn" id="saveM">${t("saveM")}</button>`;
   $$("#gOut [data-say]").forEach(b=>b.onclick=()=>speakOnly(b.dataset.say));$$("#gOut [data-cp]").forEach(b=>b.onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(b.dataset.cp).then(()=>toast("Copied")));
   $("#saveM").onclick=()=>{S.mistakes.push({o:lastG.orig,c:lastG.correct,bn:lastG.bn});save();toast(t("saved"));sync()}}catch(e){$("#gSt").textContent=""}};
-async function speakOnly(x){try{const r=await api("/api/tts",{text:x,rate:V.speed},true);const u=URL.createObjectURL(await r.blob());const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);a.play()}catch(e){}}
+async function speakOnly(x,lg){try{const r=await api("/api/tts",{text:x,rate:V.speed,lang:lg},true);const u=URL.createObjectURL(await r.blob());const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);a.play()}catch(e){}}
 // ---- vocab (SRS) ----
 const SEED=[["Resilient","/rɪˈzɪl.jənt/","সহনশীল • স্থিতিস্থাপক","Resilient people learn from every failure and keep moving forward."],["Improve","/ɪmˈpruːv/","উন্নতি করা","I want to improve my English every day."],["Confident","/ˈkɒn.fɪ.dənt/","আত্মবিশ্বাসী","She feels confident when she speaks."],["Habit","/ˈhæb.ɪt/","অভ্যাস","Reading daily is a good habit."],["Achieve","/əˈtʃiːv/","অর্জন করা","You can achieve your goal with practice."],["Fluent","/ˈfluː.ənt/","সাবলীল","He is fluent in three languages."]];
 function deck(){if(!S.vocab.length){S.vocab=SEED.map(s=>({w:s[0],ph:s[1],bn:s[2],ex:s[3],due:0,iv:0}));save()}return S.vocab}
@@ -155,19 +171,19 @@ $("#pMic").onclick=pitchStart;$("#pPause").onclick=()=>{if(!pit.on)return;pit.pa
 $("#pRestart").onclick=async()=>{if(pit.on){clearInterval(pit.iv);pit.on=false;pit.p.rec.onstop=null;pit.p.rec.stop();stopMicTracks()}pit.sec=0;$("#pTime").textContent="00:00";$("#pOut").innerHTML="";i18n()};
 $("#pFinish").onclick=()=>pit.on?pitchStop():go("prog");
 // ---- progress ----
-async function renderProg(){await sync();$("#pName").textContent=S.name;$("#pLvl").textContent="Level "+S.cefr;$("#pXp").textContent=U.xp||0;$("#pMin").textContent=(U.minutes||0)+" min";$("#pCefr").textContent=S.cefr;$("#pRank").textContent="#"+U.rank;
+async function renderProg(){await sync();$("#pName").textContent=S.name;$("#pLvl").textContent="Level "+S.cefr+" • Lv "+(Math.floor((U.xp||0)/100)+1);$("#pXp").textContent=U.xp||0;$("#pMin").textContent=(U.minutes||0)+" min";$("#pCefr").textContent=S.cefr;$("#pRank").textContent="#"+U.rank;
  const days=[...Array(7)].map((_,i)=>{const d=new Date(Date.now()-(6-i)*864e5).toISOString().slice(0,10);return S.hist.filter(h=>h.d===d).reduce((a,h)=>a+h.m,0)}),mx=Math.max(1,...days);$("#wk").innerHTML=days.map(v=>`<i style="height:${Math.max(4,v/mx*100)}%" title="${v}m"></i>`).join("");
- const B=[["🔥 7-Day Streak",(U.streak||0)>=7],["🎙 First Pitch",S.hist.length>0],["💬 100 Chats",S.hist.length>=100],["🔒 IELTS Pro",false]];$("#badges").innerHTML=B.map(b=>`<span class="chip" style="opacity:${b[1]?1:.5}">${b[0]}</span>`).join("");
+ const B=badges();$("#badges").innerHTML=B.map(b=>`<span class="chip" style="opacity:${b[1]?1:.5}">${b[0]}</span>`).join("");
  try{const l=await api("/api/leaderboard");$("#lb").innerHTML=l.length?l.map((x,i)=>`<div class="card row"><b>${i+1}</b><span>${x.name}</span><span>${x.xp} XP</span></div>`).join("")+`<p class="mu">Only real users</p>`:`<p class="mu">No XP recorded yet</p>`}catch(e){}}
 Object.assign(T,{listen:["Listen","শোনা"],write:["Write","লেখা"]});
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-async function runQuiz(kind,topic,box){const el=$(box),q=s=>el.querySelector(s);el.innerHTML="<p class='mu'>⏳ AI...</p>";let g;
+async function runQuiz(kind,topic,box,cb){const el=$(box),q=s=>el.querySelector(s);el.innerHTML="<p class='mu'>⏳ AI...</p>";let g;
  try{g=await api("/api/ai/gen",{kind,level:S.cefr,topic})}catch(e){el.innerHTML="";return}
  const qs=g.qs||[],A=[];let head="";
  if(g.passage)head=kind==="reading"?`<div class="card">${esc(g.passage)}</div>`:`<div class="card"><button class="btn sm" id="qPlay">🔊 ${t("listen")}</button> <button class="btn ghost sm" id="qShow">Text</button><p class="hide" id="qTx">${esc(g.passage)}</p></div>`;
  el.innerHTML=head+'<div id="qArea"></div>';if(q("#qPlay")){q("#qPlay").onclick=()=>speakOnly(g.passage);q("#qShow").onclick=()=>q("#qTx").classList.toggle("hide")}
  const draw=async()=>{const i=A.length,a=q("#qArea");
-  if(i>=qs.length){try{const r=await api("/api/quiz/score",{qid:g.qid,answers:A});logMin(2);if(box==="#exBox"){S.exams.push({k:kind,s:r.score+"/"+r.total,d:today()});save();renderExam()}a.innerHTML=`<div class="card"><b>${r.score}/${r.total}</b></div>`+qs.map((x,k)=>{const ok=A[k]===r.review[k].a;return`<div class="card ${ok?"ok":""}"><b>${esc(x.q)}</b><p>${ok?"✓":"✗"} ${esc(x.o[r.review[k].a])}</p><p class="mu">${esc(r.review[k].why)}</p></div>`}).join("")}catch(e){}return}
+  if(i>=qs.length){try{const r=await api("/api/quiz/score",{qid:g.qid,answers:A});logMin(2);if(cb)cb(r);if(box==="#exBox"){S.exams.push({k:kind,s:r.score+"/"+r.total,d:today()});save();renderExam()}a.innerHTML=`<div class="card"><b>${r.score}/${r.total}</b></div>`+qs.map((x,k)=>{const ok=A[k]===r.review[k].a;return`<div class="card ${ok?"ok":""}"><b>${esc(x.q)}</b><p>${ok?"✓":"✗"} ${esc(x.o[r.review[k].a])}</p><p class="mu">${esc(r.review[k].why)}</p></div>`}).join("")}catch(e){}return}
   const x=qs[i];a.innerHTML=`<div class="card"><b>${i+1}/${qs.length} ${esc(x.q)}</b><br><br>`+x.o.map((o,k)=>`<div class="chip" data-k="${k}" style="display:block">${esc(o)}</div>`).join("")+"</div>";
   [...a.querySelectorAll(".chip")].forEach(c=>c.onclick=()=>{A.push(+c.dataset.k);draw()})};draw()}
 $("#vGen").onclick=async()=>{const tp=$("#vTopic").value.trim()||"daily life";try{const r=await api("/api/ai/gen",{kind:"vocab",level:S.cefr,topic:tp});let n=0;(r.words||[]).forEach(w=>{if(w.w&&!deck().some(c=>c.w.toLowerCase()===String(w.w).toLowerCase())){S.vocab.push({w:String(w.w),ph:w.ph||"",bn:w.bn||"",ex:w.ex||"",due:0,iv:0});n++}});save();showCard();toast("+"+n+" words");sync()}catch(e){}};
@@ -230,7 +246,7 @@ $("#memToggle").onclick=()=>{S.memOn=!S.memOn;save();renderLab();sync()};
 $("#memAdd").onclick=()=>{const v=$("#memIn").value.trim();if(!v)return;if(S.mem.length>=10)return toast("Max 10 notes");S.mem.push(v.slice(0,150));$("#memIn").value="";save();renderLab();sync()};
 $("#memClear").onclick=()=>{S.mem=[];save();renderLab();sync()};
 // ---- init ----
-$("#langBtn").onclick=()=>{S.lang=S.lang==="bn"?"en":"bn";save();i18n()};$("#syncBtn").onclick=()=>sync().then(()=>toast("Synced"));
+$("#langBtn").onclick=()=>openLang();$("#syncBtn").onclick=()=>sync().then(()=>toast("Synced"));
 $("#inName").value=S.name||(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user?TG.initDataUnsafe.user.first_name:"");
 
 // ================= v2: Studio (Voice • Picture • PDF) =================
@@ -244,7 +260,7 @@ function stBind(el,title,txt){$$(el+" [data-cp]").forEach(b=>b.onclick=()=>navig
  $$(el+" [data-sv]").forEach(b=>b.onclick=()=>{S.notes=S.notes||[];S.notes.unshift({t:title,x:txt.slice(0,1500),d:today()});S.notes=S.notes.slice(0,30);save();toast(t("saved"));sync()})}
 function renderStudio(){$$("#stTabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===stTab));["voice","pic","pdf"].forEach(k=>$("#st-"+k).classList.toggle("hide",k!==stTab))}
 $$("#stTabs button").forEach(b=>b.onclick=()=>{stTab=b.dataset.t;renderStudio()});
-async function upload(file,q,extra){const fd=new FormData();fd.append("file",file,file.name||"file");fd.append("q",q||"");if(extra)for(const k in extra)fd.append(k,extra[k]);return api("/api/ai/upload",fd)}
+async function upload(file,q,extra){q=ql(q||"");const fd=new FormData();fd.append("file",file,file.name||"file");fd.append("q",q);if(extra)for(const k in extra)fd.append(k,extra[k]);return api("/api/ai/upload",fd)}
 // --- Voice ---
 async function analyzeVoice(blob,name){stBusy("#stVoiceOut");
  try{const r=await upload(blob,"",{analyze:"1"});if(!r.text){$("#stVoiceOut").innerHTML='<div class="card">কোনো কথা পাওয়া যায়নি। আবার চেষ্টা করুন। • No speech detected.</div>';return}
@@ -300,10 +316,11 @@ $("#shRec").onclick=async()=>{if(!shP){shP=await record({auto:false,wave:"#shWav
   $("#shOut").innerHTML=`<div class="card"><b>Match ${r.pct}%</b> <span class="mu">(transcript-based)</span><div class="meter"><i style="width:${r.pct}%"></i></div><p>${r.html}</p><p class="mu">You said: ${esc(tx)}</p><p class="mu">লাল শব্দগুলো আবার অনুশীলন করুন।</p></div><div class="row"><button class="btn ghost" id="shAgain">↺ Again</button><button class="btn" id="shNext">${last?"✨ New set":"Next ›"}</button></div>`;
   $("#shAgain").onclick=shShow;$("#shNext").onclick=()=>last?shLoad():(shI++,shShow())}catch(e){$("#shOut").innerHTML=""}};
 // --- Translator ---
-let trD="en2bn";$("#trDir").onclick=()=>{trD=trD==="en2bn"?"bn2en":"en2bn";$("#trDir").textContent=trD==="en2bn"?"EN → বাংলা":"বাংলা → EN"};
+let trD="en2nl";const trLbl=()=>{$("#trDir").textContent=trD==="en2nl"?"English → "+lname():lname()+" → English"};
+$("#trDir").onclick=()=>{trD=trD==="en2nl"?"nl2en":"en2nl";trLbl()};
 $("#trGo").onclick=async()=>{const x=$("#trIn").value.trim();if(!x)return;$("#trOut").innerHTML="<p class='mu'>⏳ AI...</p>";
  try{const r=await api("/api/ai/gen",{kind:"translate",dir:trD,text:x});$("#trOut").innerHTML=`<div class="card ok"><p class="res">${esc(r.out)}</p><button class="btn ghost sm" id="trSay">🔊</button> <button class="btn ghost sm" id="trCp">⧉</button></div><div class="card nat"><b>Alternative</b><p>${esc(r.alt)}</p></div><p class="mu">${esc(r.note)}</p>`;
-  $("#trSay").onclick=()=>speakOnly(trD==="en2bn"?x:r.out);$("#trCp").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(r.out).then(()=>toast("Copied"))}catch(e){$("#trOut").innerHTML=""}};
+  $("#trSay").onclick=()=>speakOnly(trD==="en2nl"?x:r.out);$("#trCp").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(r.out).then(()=>toast("Copied"))}catch(e){$("#trOut").innerHTML=""}};
 // --- Dictionary ---
 async function lookup(){const w=$("#dcIn").value.trim();if(!w)return;$("#dcOut").innerHTML="<p class='mu'>⏳ AI...</p>";
  try{const r=await api("/api/ai/gen",{kind:"define",level:S.cefr,word:w});$("#dcOut").innerHTML=`<div class="card"><h2>${esc(r.w||w)} <small class="mu">${esc(r.ph)} • ${esc(r.pos)}</small></h2><h2 style="color:#22D3EE">${esc(r.bn)}</h2><p>${esc(r.def)}</p>${(r.ex||[]).map(e=>`<p class="mu">• ${esc(e)}</p>`).join("")}<p>${(r.syn||[]).map(s=>`<span class="pill">${esc(s)}</span>`).join("")}</p><div class="row"><button class="btn ghost sm" id="dcSay">🔊</button><button class="btn sm" id="dcAdd">＋ Vocab</button></div></div>`;
@@ -322,5 +339,147 @@ function renderBook(){const M=S.mistakes.slice(-30).reverse();
 // --- Backup ---
 $("#bkCopy").onclick=()=>{const s=JSON.stringify({v:3,S});$("#bkText").value=s;navigator.clipboard?navigator.clipboard.writeText(s).then(()=>toast("Copied"),()=>toast("Select & copy manually")):toast("Select & copy manually")};
 $("#bkRestore").onclick=()=>{try{const o=JSON.parse($("#bkText").value.trim());if(!o||!o.S||typeof o.S!=="object")throw 0;Object.assign(S,o.S);save();i18n();toast("Restored ✓");go("home");sync()}catch(e){toast("Invalid backup • ব্যাকআপ সঠিক নয়")}};
+
+// ================= v4: Languages (18) =================
+const LANGS=[["bn","বাংলা","🇧🇩"],["en","English","🇬🇧"],["hi","हिन्दी","🇮🇳"],["ur","اردو","🇵🇰"],["ar","العربية","🇸🇦"],["es","Español","🇪🇸"],["fr","Français","🇫🇷"],["de","Deutsch","🇩🇪"],["pt","Português","🇧🇷"],["ru","Русский","🇷🇺"],["tr","Türkçe","🇹🇷"],["id","Bahasa Indonesia","🇮🇩"],["ms","Bahasa Melayu","🇲🇾"],["zh","中文","🇨🇳"],["ja","日本語","🇯🇵"],["ko","한국어","🇰🇷"],["ta","தமிழ்","🇮🇳"],["ne","नेपाली","🇳🇵"]];
+const NLNAME={bn:"Bengali",en:"English",hi:"Hindi",ur:"Urdu",ar:"Arabic",es:"Spanish",fr:"French",de:"German",pt:"Portuguese",ru:"Russian",tr:"Turkish",id:"Indonesian",ms:"Malay",zh:"Chinese",ja:"Japanese",ko:"Korean",ta:"Tamil",ne:"Nepali"};
+const lname=()=>(LANGS.find(x=>x[0]===S.lang)||LANGS[0])[1];
+const ql=q=>String(q).replace(/Bengali/g,NLNAME[S.lang]||"Bengali");
+const UI_KEYS=["home","coach","studio","grammar","vocab","role","pitch","listen","write","academy","exam","lab","tools","prog","path","skills","start","cont","talk","plan","quick","cefr","listening","thinking","speaking","idle","stop","clear","report","check","saved","finish","learn","learnbn","tag"];
+const UI={
+hi:["होम","कोच","स्टूडियो","ग्रामर","शब्द","रोलप्ले","पिच","सुनना","लिखना","अकादमी","परीक्षा","लैब","टूल्स","प्रगति","पाथ","स्किल्स","शुरू करें","आगे बढ़ें","माया से बात करें","आज की योजना","त्वरित कार्य","CEFR स्तर","सुन रही हूँ...","माया सोच रही है...","माया बोल रही है (माइक बंद)","तैयार","रोकें","चैट साफ़ करें","स्पीकिंग रिपोर्ट","व्याकरण जाँचें","सहेजा गया","खत्म करें और रिपोर्ट लें","स्मार्ट तरीके से अंग्रेज़ी सीखें","कोच माया के साथ","आपकी निजी AI अंग्रेज़ी अकादमी"],
+ur:["ہوم","کوچ","اسٹوڈیو","گرامر","الفاظ","رول پلے","پچ","سننا","لکھنا","اکیڈمی","امتحان","لیب","ٹولز","پیش رفت","پاتھ","اسکلز","شروع کریں","آگے بڑھیں","مایا سے بات کریں","آج کا منصوبہ","فوری اعمال","CEFR سطح","سن رہی ہوں...","مایا سوچ رہی ہے...","مایا بول رہی ہے (مائیک بند)","تیار","روکیں","چیٹ صاف کریں","اسپیکنگ رپورٹ","گرامر چیک کریں","محفوظ ہو گیا","ختم کریں اور رپورٹ لیں","ذہانت سے انگریزی سیکھیں","کوچ مایا کے ساتھ","آپ کی ذاتی AI انگلش اکیڈمی"],
+ar:["الرئيسية","المدرّب","الاستوديو","القواعد","المفردات","لعب أدوار","عرض","استماع","كتابة","الأكاديمية","اختبار","المعمل","أدوات","التقدم","المسار","مهارات","ابدأ","متابعة","تحدّث مع مايا","خطة اليوم","إجراءات سريعة","مستوى CEFR","أستمع...","مايا تفكّر...","مايا تتحدث (الميكروفون مغلق)","جاهز","إيقاف","مسح المحادثة","تقرير المحادثة","تحقق من القواعد","تم الحفظ","إنهاء والحصول على التقرير","تعلّم الإنجليزية بذكاء","مع المدرّبة مايا","أكاديميتك الشخصية للإنجليزية بالذكاء الاصطناعي"],
+es:["Inicio","Coach","Estudio","Gramática","Vocab","Roleplay","Pitch","Escucha","Escritura","Academia","Examen","Lab","Herramientas","Progreso","Ruta","Habilidades","Empezar","Continuar","Habla con Maya","Plan de hoy","Acciones rápidas","Nivel CEFR","Escuchando...","Maya está pensando...","Maya está hablando (micro apagado)","Listo","Detener","Borrar chat","Informe de habla","Revisar gramática","Guardado","Terminar y ver informe","Aprende inglés de forma inteligente","con la coach Maya","Tu academia personal de inglés con IA"],
+fr:["Accueil","Coach","Studio","Grammaire","Vocab","Jeu de rôle","Pitch","Écoute","Écriture","Académie","Examen","Labo","Outils","Progrès","Parcours","Compétences","Commencer","Continuer","Parler à Maya","Plan du jour","Actions rapides","Niveau CEFR","J'écoute...","Maya réfléchit...","Maya parle (micro coupé)","Prêt","Arrêter","Effacer le chat","Bilan oral","Vérifier la grammaire","Enregistré","Terminer et voir le bilan","Apprenez l'anglais intelligemment","avec la coach Maya","Votre académie d'anglais personnelle avec l'IA"],
+de:["Start","Coach","Studio","Grammatik","Vokabeln","Rollenspiel","Pitch","Hören","Schreiben","Akademie","Prüfung","Labor","Tools","Fortschritt","Pfad","Fähigkeiten","Los geht's","Weiter","Mit Maya sprechen","Heutiger Plan","Schnellaktionen","CEFR-Niveau","Ich höre zu...","Maya denkt nach...","Maya spricht (Mikro aus)","Bereit","Stopp","Chat leeren","Sprechbericht","Grammatik prüfen","Gespeichert","Beenden und Bericht holen","Englisch lernen – smart","mit Coach Maya","Deine persönliche KI-Englischakademie"],
+pt:["Início","Coach","Estúdio","Gramática","Vocab","Roleplay","Pitch","Escuta","Escrita","Academia","Exame","Lab","Ferramentas","Progresso","Trilha","Habilidades","Começar","Continuar","Fale com a Maya","Plano de hoje","Ações rápidas","Nível CEFR","Ouvindo...","Maya está pensando...","Maya está falando (microfone off)","Pronto","Parar","Limpar chat","Relatório de fala","Verificar gramática","Salvo","Encerrar e ver relatório","Aprenda inglês de forma inteligente","com a coach Maya","Sua academia pessoal de inglês com IA"],
+ru:["Главная","Коуч","Студия","Грамматика","Слова","Ролевая игра","Питч","Аудирование","Письмо","Академия","Экзамен","Лаборатория","Инструменты","Прогресс","Путь","Навыки","Начать","Продолжить","Поговорить с Майей","План на сегодня","Быстрые действия","Уровень CEFR","Слушаю...","Майя думает...","Майя говорит (микрофон выкл.)","Готово","Стоп","Очистить чат","Отчёт по речи","Проверить грамматику","Сохранено","Завершить и получить отчёт","Учите английский умно","с коучем Майей","Ваша личная AI-академия английского"],
+tr:["Ana Sayfa","Koç","Stüdyo","Dilbilgisi","Kelime","Rol Yapma","Sunum","Dinleme","Yazma","Akademi","Sınav","Lab","Araçlar","İlerleme","Yol","Beceriler","Başla","Devam","Maya ile konuş","Bugünün planı","Hızlı işlemler","CEFR Seviyesi","Dinliyorum...","Maya düşünüyor...","Maya konuşuyor (mikrofon kapalı)","Hazır","Durdur","Sohbeti temizle","Konuşma raporu","Dilbilgisini kontrol et","Kaydedildi","Bitir ve rapor al","İngilizceyi akıllıca öğren","Koç Maya ile","Kişisel yapay zekâ İngilizce akademin"],
+id:["Beranda","Pelatih","Studio","Tata Bahasa","Kosakata","Role Play","Pitch","Menyimak","Menulis","Akademi","Ujian","Lab","Alat","Kemajuan","Jalur","Keterampilan","Mulai","Lanjut","Bicara dengan Maya","Rencana hari ini","Aksi cepat","Level CEFR","Mendengarkan...","Maya sedang berpikir...","Maya sedang bicara (mikrofon mati)","Siap","Berhenti","Hapus chat","Laporan berbicara","Periksa tata bahasa","Tersimpan","Selesai & lihat laporan","Belajar Inggris dengan cerdas","bersama Pelatih Maya","Akademi Inggris AI pribadimu"],
+ms:["Laman Utama","Jurulatih","Studio","Tatabahasa","Kosa Kata","Main Peranan","Pitch","Mendengar","Menulis","Akademi","Peperiksaan","Makmal","Alat","Kemajuan","Laluan","Kemahiran","Mula","Teruskan","Bercakap dengan Maya","Pelan hari ini","Tindakan pantas","Tahap CEFR","Sedang mendengar...","Maya sedang berfikir...","Maya sedang bercakap (mikrofon mati)","Sedia","Henti","Padam sembang","Laporan pertuturan","Semak tatabahasa","Disimpan","Tamat & lihat laporan","Belajar Bahasa Inggeris dengan bijak","bersama Jurulatih Maya","Akademi Inggeris AI peribadi anda"],
+zh:["首页","教练","工作室","语法","词汇","角色扮演","演讲","听力","写作","学院","考试","实验室","工具","进度","路径","技能","开始","继续","和Maya聊天","今日计划","快捷操作","CEFR等级","正在聆听...","Maya在思考...","Maya正在说话（麦克风已关）","就绪","停止","清除聊天","口语报告","检查语法","已保存","结束并获取报告","聪明地学英语","与教练Maya一起","你的个人AI英语学院"],
+ja:["ホーム","コーチ","スタジオ","文法","単語","ロールプレイ","ピッチ","リスニング","ライティング","アカデミー","試験","ラボ","ツール","進捗","パス","スキル","始める","続ける","Mayaと話す","今日のプラン","クイック操作","CEFRレベル","聞いています...","Mayaが考え中...","Mayaが話しています（マイクオフ）","準備OK","停止","チャットを消去","スピーキングレポート","文法チェック","保存しました","終了してレポートを見る","賢く英語を学ぼう","コーチMayaと一緒に","あなた専用のAI英語アカデミー"],
+ko:["홈","코치","스튜디오","문법","단어","롤플레이","피치","듣기","쓰기","아카데미","시험","랩","도구","진행","경로","스킬","시작하기","계속","마야와 대화","오늘의 계획","빠른 실행","CEFR 레벨","듣고 있어요...","마야가 생각 중...","마야가 말하는 중 (마이크 꺼짐)","준비됨","중지","채팅 지우기","스피킹 리포트","문법 검사","저장됨","종료하고 리포트 받기","스마트하게 영어 배우기","코치 마야와 함께","나만의 AI 영어 아카데미"],
+ta:["முகப்பு","பயிற்சியாளர்","ஸ்டுடியோ","இலக்கணம்","சொற்கள்","பாத்திர நடிப்பு","பிட்ச்","கேட்டல்","எழுதுதல்","அகாடமி","தேர்வு","ஆய்வகம்","கருவிகள்","முன்னேற்றம்","பாதை","திறன்கள்","தொடங்கு","தொடரவும்","மாயாவுடன் பேசுங்கள்","இன்றைய திட்டம்","விரைவு செயல்கள்","CEFR நிலை","கேட்கிறேன்...","மாயா யோசிக்கிறார்...","மாயா பேசுகிறார் (மைக் அணைப்பு)","தயார்","நிறுத்து","அரட்டையை அழி","பேச்சு அறிக்கை","இலக்கணம் சரிபார்","சேமிக்கப்பட்டது","முடித்து அறிக்கை பெறுங்கள்","புத்திசாலித்தனமாக ஆங்கிலம் கற்கவும்","பயிற்சியாளர் மாயாவுடன்","உங்கள் தனிப்பட்ட AI ஆங்கில அகாடமி"],
+ne:["गृहपृष्ठ","कोच","स्टुडियो","व्याकरण","शब्द","रोलप्ले","पिच","सुनाइ","लेखन","एकेडेमी","परीक्षा","ल्याब","टुल्स","प्रगति","पथ","सीपहरू","सुरु गर्नुहोस्","अगाडि बढ्नुहोस्","मायासँग कुरा गर्नुहोस्","आजको योजना","छिटो कार्य","CEFR स्तर","सुन्दैछु...","माया सोच्दै छिन्...","माया बोल्दै छिन् (माइक बन्द)","तयार","रोक्नुहोस्","च्याट खाली गर्नुहोस्","बोलाइ रिपोर्ट","व्याकरण जाँच","सुरक्षित भयो","समाप्त गरी रिपोर्ट लिनुहोस्","स्मार्ट तरिकाले अंग्रेजी सिक्नुहोस्","कोच मायासँग","तपाईंको निजी AI अंग्रेजी एकेडेमी"]};
+Object.assign(T,{path:["Path","পাথ"],skills:["Skills","স্কিল"],callHint:["Speak naturally. Maya waits until you finish.","স্বাভাবিকভাবে বলুন। মায়া আপনার কথা শেষ হওয়া পর্যন্ত অপেক্ষা করবে।"]});
+// Bengali fixed text is removed automatically for the other 16 languages (no mixed-language screens)
+const BNRE=/[\u0980-\u09FF]/,LATRE=/[A-Za-z]/;
+function stripBn(s){if(!BNRE.test(s))return s;if(s.includes(" • "))return s.split(" • ").filter(x=>!BNRE.test(x)).join(" • ");if(!LATRE.test(s))return s.replace(/[\u0980-\u09FF]+[\u0980-\u09FF\s,।?!‘’'-]*/g,"");return s}
+function cleanTree(){if(S.lang==="bn"||S.lang==="en")return;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;const a=[];while((n=w.nextNode()))a.push(n);
+ a.forEach(n=>{const v=n.nodeValue;if(BNRE.test(v)&&!(n.parentElement&&n.parentElement.closest("#pName,#chatbox,.res,#hHi,#cuAI,#cuMe,.bub,#memList"))){const s=stripBn(v);if(s!==v)n.nodeValue=s}});
+ $$("[placeholder]").forEach(e=>{const p=e.getAttribute("placeholder");if(BNRE.test(p)){const s=stripBn(p).trim();if(s!==p)e.setAttribute("placeholder",s||"…")}})}
+let _ct=0;new MutationObserver(()=>{clearTimeout(_ct);_ct=setTimeout(cleanTree,60)}).observe(document.body,{childList:true,subtree:true,characterData:true});
+function openLang(){$("#langList").innerHTML=LANGS.map(l=>`<div class="lang-i ${l[0]===S.lang?"sel":""}" data-c="${l[0]}"><span style="font-size:22px">${l[2]}</span><b>${l[1]}</b>${l[0]===S.lang?"✓":""}</div>`).join("");
+ $$("#langList .lang-i").forEach(e=>e.onclick=()=>setLang(e.dataset.c));$("#langModal").classList.remove("hide")}
+function setLang(c){if(c===S.lang){$("#langModal").classList.add("hide");return}S.lang=S.ulang=c;save();setTimeout(()=>location.reload(),150)}
+$("#langX").onclick=()=>$("#langModal").classList.add("hide");$("#langModal").onclick=e=>{if(e.target.id==="langModal")e.target.classList.add("hide")};
+
+// ================= v4: Live Call Pro =================
+let CU=null;
+const HALL=/^(thank you\.?|thanks\.?( for watching\.?)?|bye\.?|you\.?|okay\.?|ok\.?|hmm+\.?|uh+\.?|um+\.?|\.+)$/i;
+const junk=x=>{const s=String(x).trim();return HALL.test(s)||/amara\.org|subtitles by|www\./i.test(s)||s.length<2};
+const lastAI=()=>{for(let i=msgs.length-1;i>=0;i--)if(msgs[i].role==="assistant")return msgs[i].content;return"Hello!"};
+function capt(role,text){if(!V.call||!CU)return;(role==="user"?$("#cuMe"):$("#cuAI")).textContent=text}
+async function startCall(){
+ if(V.call)return;try{await getMic()}catch(e){return toast(t("micErr"))}
+ V.call=true;V.busy=false;CU={t0:Date.now(),turns:0,mute:false,help:false,repeat:false,open:true,iv:0};
+ $("#callUI").classList.remove("hide");$("#cuAI").textContent="";$("#cuMe").textContent="";$("#cuHint").textContent=t("callHint");$("#cuMute").classList.remove("on");$("#cuTime").textContent="00:00";
+ $("#callBtn").textContent=t("callOff");CU.iv=setInterval(()=>{if(CU)$("#cuTime").textContent=fmt(Math.floor((Date.now()-CU.t0)/1000))},1000);
+ const g=msgs.length?`Welcome back${S.name?", "+S.name:""}! Let's keep going. What would you like to talk about?`:`Hello${S.name?" "+S.name:""}! I'm Maya, your English teacher. I'm really happy to talk with you. How are you feeling today?`;
+ msgs.push({role:"assistant",content:g});bubble("assistant",g);await speak(g)}
+$("#callBtn").onclick=()=>V.call?endCall():startCall();
+$("#cuEnd").onclick=()=>endCall();
+$("#cuMute").onclick=e=>{if(!CU)return;CU.mute=!CU.mute;e.currentTarget.classList.toggle("on",CU.mute);if(CU.mute&&V.rec&&V.rec.state==="recording")V.rec.stop();if(!CU.mute&&!V.busy)listenLoop()};
+$("#cuHelp").onclick=()=>{if(!CU)return;if(V.busy)return toast("…");CU.help=true;if(V.rec&&V.rec.state==="recording")V.rec.stop()};
+$("#cuRepeat").onclick=()=>{if(!CU)return;if(V.busy)return toast("…");CU.repeat=true;if(V.rec&&V.rec.state==="recording")V.rec.stop()};
+$("#cuSlow").onclick=e=>{V.speed=V.speed<1?1:.8;e.currentTarget.classList.toggle("on",V.speed<1);if(V.audio)V.audio.playbackRate=V.speed};
+$("#cuCap").onclick=()=>{$("#cuAI").classList.toggle("hide");$("#cuMe").classList.toggle("hide")};
+$("#orb").onclick=()=>{if(V.busy&&V.call){V.stopFlag=true;if(V.audio){V.audio.pause();V.audio.dispatchEvent(new Event("ended"))}}};
+async function callClose(){if(!CU||!CU.open)return;const c=CU;c.open=false;clearInterval(c.iv);$("#callUI").classList.add("hide");CU=null;
+ const mins=Math.max(1,Math.round((Date.now()-c.t0)/60000));if(c.turns<2)return;S.calls=(S.calls||0)+1;save();logMin(mins);
+ const tr=msgs.slice(-24).map(m=>(m.role==="user"?"Student: ":"Maya: ")+m.content).join("\n"),box=$("#callRepBox");
+ $("#callRep").classList.remove("hide");box.innerHTML='<p class="mu"><span class="spin">⏳</span> Maya is preparing your call report... </p>';
+ try{const r=await api("/api/ai/gen",{kind:"callsum",level:S.cefr,transcript:tr,minutes:mins});const fx=(r.fixes||[]).filter(f=>f&&f.better),ws=(r.words||[]).filter(w=>w&&w.w);
+  box.innerHTML=`<div class="row" style="margin-bottom:8px"><b>📞 Call Report • ${fmt(mins*60)}</b><button class="btn ghost sm" id="crX" style="flex:0">✕</button></div><div class="card"><h1>${esc(r.score)}<small class="mu">/100</small></h1><div class="meter"><i style="width:${Math.min(100,+r.score||0)}%"></i></div><p>${esc(r.summary)}</p><p class="mu">Practice estimate • transcript-based</p></div>`+
+  ((r.strengths||[]).length?`<div class="card ok"><b>💪 Strengths</b>${r.strengths.map(x=>`<p>• ${esc(x)}</p>`).join("")}</div>`:"")+
+  (fx.length?`<div class="card"><b>✏️ Fix these</b>${fx.map((f,i)=>`<p class="bad">${esc(f.said)}</p><p style="color:#34D399">✓ ${esc(f.better)} <button class="btn ghost sm" data-fs="${i}">🔊</button></p>`).join("")}</div>`:"")+
+  (ws.length?`<div class="card"><b>📚 New words</b>${ws.map(w=>`<span class="pill">${esc(w.w)} — ${esc(w.bn)}</span>`).join("")}</div>`:"")+
+  `<div class="card nat"><b>🎯 Next</b><p>${esc(r.next)}</p><p class="mu">${esc(r.bn)}</p></div><div class="row"><button class="btn" id="crSave">💾 Save to notebook & vocab</button><button class="btn ghost" id="crClose">Close</button></div>`;
+  $$("#callRepBox [data-fs]").forEach(b=>b.onclick=()=>speakOnly(fx[+b.dataset.fs].better));
+  const close=()=>$("#callRep").classList.add("hide");$("#crX").onclick=close;$("#crClose").onclick=close;
+  $("#crSave").onclick=()=>{fx.forEach(f=>S.mistakes.push({o:f.said,c:f.better,bn:""}));ws.forEach(w=>{if(!deck().some(c=>c.w.toLowerCase()===String(w.w).toLowerCase()))S.vocab.push({w:String(w.w),ph:"",bn:String(w.bn||""),ex:"",due:0,iv:0})});save();sync();toast(t("saved"));close()}}catch(e){$("#callRep").classList.add("hide")}}
+$("#callRep").onclick=e=>{if(e.target.id==="callRep")e.target.classList.add("hide")};
+
+// ================= v4: Serial Learning Path =================
+S.path=S.path||{};S.calls=S.calls||0;S.sp=S.sp||{ok:0,n:0};
+const UNITS=[];Object.keys(COURSES).forEach(l=>COURSES[l].forEach((tp,i)=>UNITS.push({k:l+"-"+i,l,i,tp})));
+const STEPS=["l","q","s","w"],pst=u=>S.path[u.k]||{},pdone=u=>STEPS.every(k=>pst(u)[k]);
+const punlock=ix=>ix===0||LV.indexOf(UNITS[ix].l)<LV.indexOf(S.cefr)||pdone(UNITS[ix-1]);
+let pthL=null,pthU=null;
+function renderPath(){pthL=pthL||S.cefr;const dn=UNITS.filter(pdone).length,pc=Math.round(dn/UNITS.length*100);$("#pthPct").textContent=pc+"%";$("#pthCnt").textContent=dn+" / "+UNITS.length+" units";$("#pthBar").style.width=pc+"%";
+ $("#pthLv").innerHTML=LV.map(l=>`<span class="chip ${l===pthL?"sel":""}" data-l="${l}">${l} <small>${UNITS.filter(u=>u.l===l&&pdone(u)).length}/6</small></span>`).join("");$$("#pthLv .chip").forEach(c=>c.onclick=()=>{pthL=c.dataset.l;renderPath()});
+ $("#pthList").innerHTML=UNITS.map((u,ix)=>({u,ix})).filter(x=>x.u.l===pthL).map(({u,ix})=>{const lk=!punlock(ix),d=pdone(u);return`<div class="card unit ${lk?"lock":""}" data-ix="${ix}"><div style="flex:1"><b>${u.i+1}. ${esc(u.tp)}</b><div class="dots">${STEPS.map(k=>`<i class="${pst(u)[k]?"d":""}"></i>`).join("")}</div></div><span style="font-size:22px">${d?"✅":lk?"🔒":"▶"}</span></div>`}).join("");
+ $$("#pthList [data-ix]").forEach(c=>c.onclick=()=>{const ix=+c.dataset.ix;if(!punlock(ix))return toast(S.lang==="bn"?"আগের ইউনিট শেষ করুন 🔒":"Finish the previous unit first 🔒");openUnit(UNITS[ix])})}
+function pmark(u,k){S.path[u.k]=Object.assign({},pst(u),{[k]:1});save();sync();const b=$("#pthBox [data-st='"+k+"']");if(b)b.textContent="✅ "+b.dataset.lb;renderPath();if(pdone(u))toast("🎉 Unit complete!")}
+function openUnit(u){pthU=u;const LB={l:"📘 Lesson",q:"🧠 Quiz",s:"🎙 Speak",w:"✍️ Write"};
+ $("#pthBox").innerHTML=`<div class="card"><h2>${esc(u.l)} • ${esc(u.tp)}</h2><div class="stepb">${STEPS.map(k=>`<button class="btn ${pst(u)[k]?"":"ghost"}" data-st="${k}" data-lb="${LB[k]}">${pst(u)[k]?"✅ ":""}${LB[k]}</button>`).join("")}</div></div><div id="pthStep"></div>`;
+ $$("#pthBox [data-st]").forEach(b=>b.onclick=()=>runStep(u,b.dataset.st));$("#pthBox").scrollIntoView({behavior:"smooth"})}
+async function runStep(u,k){const el=$("#pthStep");el.innerHTML="<p class='mu'>⏳ AI...</p>";
+ if(k==="l"){try{const r=await api("/api/ai/gen",{kind:"lesson",level:u.l,topic:u.tp});const ex=r.examples||[];
+   el.innerHTML=`<div class="card"><h2>${esc(r.title||u.tp)}</h2><p>${esc(r.en)}</p><p class="mu">${esc(r.bn)}</p><button class="btn ghost sm" id="psPlay">🔊 ${t("listen")}</button></div>`+ex.map(x=>`<div class="card"><b>${esc(x.en)}</b><br><span class="mu">${esc(x.bn)}</span></div>`).join("")+`<p class="mu">${esc(r.tip)}</p><button class="btn" id="psOk">✅ I understood • বুঝেছি</button>`;
+   $("#psPlay").onclick=()=>speakOnly(String(r.en||"")+" "+ex.map(x=>x.en).join(". "));$("#psOk").onclick=()=>{logMin(3);pmark(u,"l")}}catch(e){el.innerHTML=""}return}
+ if(k==="q"){runQuiz("quiz",u.tp,"#pthStep",r=>{if(r.score>=3)pmark(u,"q");else toast("Need 3+ correct to pass • আবার চেষ্টা করুন")});return}
+ if(k==="s"){let q="Tell me about: "+u.tp;try{q=(await api("/api/ai/gen",{kind:"speakq",level:u.l,topic:u.tp})).q||q}catch(e){}
+  el.innerHTML=`<div class="card"><b>${esc(q)}</b><p class="mu">8+ words • ৮+ শব্দ</p></div><div class="wave" id="pthWave"></div><button class="btn" id="pthRec">🎙 Record</button><div id="pthRes"></div>`;wv("#pthWave");let p=null,t0=0;
+  $("#pthRec").onclick=async()=>{if(!p){p=await record({auto:false,wave:"#pthWave"});if(!p)return;t0=Date.now();$("#pthRec").textContent="⏹ Stop";return}
+   const pp=p;p=null;if(pp.rec.state==="recording")pp.rec.stop();const x=await pp.done;stopMicTracks();$("#pthRec").textContent="🎙 Record";$("#pthRes").innerHTML="<p class='mu'>⏳</p>";
+   try{const tx=await transcribe(x.blob);if(!tx){$("#pthRes").innerHTML="<p class='mu'>…</p>";return}const g=await api("/api/ai/gen",{kind:"speaking",level:u.l,transcript:tx,seconds:Math.max(1,(Date.now()-t0)/1000)});logMin(2);
+    $("#pthRes").innerHTML=`<div class="card"><b>${esc(g.band)}</b> <span class="mu">(estimate)</span><p>Fluency ${esc(g.fluency)} • Grammar ${esc(g.grammar)} • Vocab ${esc(g.vocabulary)}</p><p>${esc(g.feedback)}</p><p class="mu">${esc(g.bn)}</p></div>`;
+    if(tx.split(/\s+/).length>=8)pmark(u,"s");else toast("Say a bit more (8+ words)")}catch(e){$("#pthRes").innerHTML=""}};return}
+ if(k==="w"){let tk="Write 3-4 sentences about: "+u.tp;try{tk=(await api("/api/ai/gen",{kind:"task",level:u.l,topic:u.tp})).task||tk}catch(e){}
+  el.innerHTML=`<div class="card">${esc(tk)}</div><textarea id="pwIn" rows="5"></textarea><br><br><button class="btn" id="pwGo">Check • যাচাই</button><div id="pwOut"></div>`;
+  $("#pwGo").onclick=async()=>{const x=$("#pwIn").value.trim();if(x.split(/\s+/).length<8)return toast("Write 8+ words");$("#pwOut").innerHTML="<p class='mu'>⏳ AI...</p>";try{const r=await api("/api/ai/gen",{kind:"writing",level:u.l,text:x});logMin(2);$("#pwOut").innerHTML=writeHTML(r);if((+r.score||0)>=40)pmark(u,"w");else toast("Score 40+ needed • আরেকটু চেষ্টা")}catch(e){$("#pwOut").innerHTML=""}}}}
+
+// ================= v4: Skills =================
+let skTab="idiom",idCat="idioms",phSit="Airport",wrTyp="email",spW=null;
+const IDC=[["idioms","Idioms"],["phrasal verbs","Phrasal verbs"],["collocations","Collocations"]],PHS=["Airport","Hotel","Restaurant","Hospital","Bank","Shopping","Taxi","Job interview","Phone call","Emergency"],WRT=[["email","Email"],["message","Message"],["CV summary","CV summary"],["essay introduction","Essay intro"],["complaint letter","Complaint"],["thank-you note","Thank-you"]];
+const TW=["She sells seashells by the seashore.","Peter Piper picked a peck of pickled peppers.","How much wood would a woodchuck chuck?","Red lorry, yellow lorry.","Three free throws.","I thought a thought, but the thought I thought was not the thought I thought I thought.","Fresh fried fish, fish fresh fried.","Unique New York."];
+const ERR=[["I am agree.","I agree.","'Agree' is a verb — no 'am'."],["He don't like tea.","He doesn't like tea.","He/she/it + doesn't."],["I am boring.","I am bored.","-ed = how you feel, -ing = what causes it."],["She is more taller.","She is taller.","Never 'more' + -er."],["I have 20 years old.","I am 20 years old.","Age uses 'be', not 'have'."],["Discuss about it.","Discuss it.","'Discuss' needs no preposition."],["Informations / advices","Information / advice","Uncountable nouns."],["I went to home.","I went home.","'Home' needs no 'to'."],["He is married with her.","He is married to her.","married TO."],["Open the light.","Turn on the light.","Lights are turned on/off."],["Cousin brother","cousin","'Cousin' already covers it."],["I will prepone the meeting.","I will bring the meeting forward.","'Prepone' is not standard English."]];
+function skRow(el,items,cur,cb){$(el).innerHTML=items.map(i=>`<span class="chip ${i[0]===cur?"sel":""}" data-v="${esc(i[0])}">${esc(i[1])}</span>`).join("");$$(el+" .chip").forEach(c=>c.onclick=()=>cb(c.dataset.v))}
+function renderSkills(){$$("#skTabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===skTab));["idiom","phrase","writer","spell","twist","err"].forEach(k=>$("#sk-"+k).classList.toggle("hide",k!==skTab));
+ skRow("#idCat",IDC,idCat,v=>{idCat=v;renderSkills()});skRow("#phChips",PHS.map(x=>[x,x]),phSit,v=>{phSit=v;renderSkills();phGo()});skRow("#wrType",WRT,wrTyp,v=>{wrTyp=v;renderSkills()});
+ $("#twList").innerHTML=TW.map((x,i)=>`<div class="card row" data-tw="${i}"><span>${esc(x)}</span><span>🎙</span></div>`).join("");$$("#twList [data-tw]").forEach(c=>c.onclick=()=>{shS=[TW[+c.dataset.tw]];shI=0;tlTab="shadow";go("tools");shShow()});
+ $("#erList").innerHTML=ERR.map(e=>`<div class="card"><p class="bad">${esc(e[0])}</p><p style="color:#34D399">✓ ${esc(e[1])}</p><p class="mu">${esc(e[2])}</p><button class="btn ghost sm" data-es="${esc(e[1])}">🔊</button></div>`).join("");$$("#erList [data-es]").forEach(b=>b.onclick=()=>speakOnly(b.dataset.es));
+ if(skTab==="spell"&&!spW)spPick()}
+$$("#skTabs button").forEach(b=>b.onclick=()=>{skTab=b.dataset.t;renderSkills();if(skTab==="phrase"&&!$("#phOut").innerHTML)phGo()});
+$("#idGo").onclick=async()=>{$("#idOut").innerHTML="<p class='mu'>⏳ AI...</p>";try{const r=await api("/api/ai/gen",{kind:"idioms",level:S.cefr,cat:idCat,topic:$("#idTopic").value.trim()||"daily life"});const it=(r.items||[]).filter(x=>x&&x.p);
+ $("#idOut").innerHTML=it.map((x,i)=>`<div class="card"><b>${esc(x.p)}</b><p>${esc(x.def)}</p><p style="color:#22D3EE">${esc(x.bn)}</p><p class="mu">“${esc(x.ex)}”</p><div class="row"><button class="btn ghost sm" data-is="${i}">🔊</button><button class="btn sm" data-ia="${i}">＋ Vocab</button></div></div>`).join("")||"<p class='mu'>—</p>";
+ $$("#idOut [data-is]").forEach(b=>b.onclick=()=>speakOnly(it[+b.dataset.is].p+". "+it[+b.dataset.is].ex));
+ $$("#idOut [data-ia]").forEach(b=>b.onclick=()=>{const x=it[+b.dataset.ia];if(!deck().some(c=>c.w.toLowerCase()===x.p.toLowerCase())){S.vocab.push({w:x.p,ph:"",bn:x.bn||"",ex:x.ex||"",due:0,iv:0});save();sync()}toast(t("saved"))})}catch(e){$("#idOut").innerHTML=""}};
+async function phGo(){$("#phOut").innerHTML="<p class='mu'>⏳ AI...</p>";try{const r=await api("/api/ai/gen",{kind:"phrasebook",level:S.cefr,topic:phSit});const it=(r.items||[]).filter(x=>x&&x.en);
+ $("#phOut").innerHTML=it.map((x,i)=>`<div class="card row"><div><b>${esc(x.en)}</b><br><span class="mu">${esc(x.bn)}</span></div><button class="btn ghost sm" data-ps="${i}" style="flex:0">🔊</button></div>`).join("");$$("#phOut [data-ps]").forEach(b=>b.onclick=()=>speakOnly(it[+b.dataset.ps].en))}catch(e){$("#phOut").innerHTML=""}}
+$("#wrGo").onclick=async()=>{const x=$("#wrIn").value.trim();if(!x)return;$("#wrOut").innerHTML="<p class='mu'>⏳ AI...</p>";try{const r=await api("/api/ai/gen",{kind:"email",type:wrTyp,level:S.cefr,text:x});logMin(1);
+ $("#wrOut").innerHTML=`<div class="card ok"><div class="res">${esc(r.out)}</div><div class="row" style="margin-top:8px"><button class="btn ghost sm" id="wrCp">⧉ Copy</button><button class="btn ghost sm" id="wrSy">🔊</button></div></div><p class="mu">${esc(r.tips)}</p>`;
+ $("#wrCp").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(r.out).then(()=>toast("Copied"));$("#wrSy").onclick=()=>speakOnly(String(r.out).slice(0,800))}catch(e){$("#wrOut").innerHTML=""}};
+function spPick(){const d=deck().filter(c=>/^[A-Za-z]{3,14}$/.test(c.w));const c=d[Math.floor(Math.random()*d.length)];if(!c)return;spW=c;$("#spOut").innerHTML="";$("#spIn").value="";speakOnly(c.w)}
+$("#spPlay").onclick=()=>{if(!spW)spPick();else speakOnly(spW.w)};$("#spNext").onclick=spPick;
+$("#spCheck").onclick=()=>{if(!spW)return spPick();const v=$("#spIn").value.trim().toLowerCase();if(!v)return;const ok=v===spW.w.toLowerCase();S.sp.n++;if(ok)S.sp.ok++;save();
+ $("#spOut").innerHTML=`<div class="card ${ok?"ok":""}"><b>${ok?"✅ Correct!":"✗ "+esc(v)}</b><p>${esc(spW.w)} <span class="mu">${esc(spW.ph||"")}</span></p><p class="mu">${esc(spW.bn||"")}</p><p class="mu">Score ${S.sp.ok}/${S.sp.n}</p></div>`;if(ok&&S.sp.ok%5===0)logMin(1)};
+$("#spIn").onkeydown=e=>e.key==="Enter"&&$("#spCheck").click();
+
+// ================= v4: Badges =================
+function badges(){const st=U.streak||0,les=Object.keys(S.lessons||{}).length,un=UNITS.filter(pdone).length;
+ return[["🔥 3-Day Streak",st>=3],["🔥 7-Day Streak",st>=7],["🎙 First Session",S.hist.length>0],["💬 100 Sessions",S.hist.length>=100],["📚 20 Words",S.vocab.length>=20],["📞 First Live Call",(S.calls||0)>=1],["📞 10 Calls",(S.calls||0)>=10],["🗺 First Unit",un>=1],["🗺 6 Units",un>=6],["🎓 5 Lessons",les>=5],["📋 First Exam",S.exams.length>=1],["🏆 5 Exams",S.exams.length>=5],["📒 10 Mistakes Reviewed",S.mistakes.length>=10],["🔠 Spelling x10",(S.sp&&S.sp.ok||0)>=10],["🌍 Multilingual",S.lang!=="bn"&&S.lang!=="en"]]}
+
+// ================= v4: wiring =================
+NAV.length=0;[["home","🏠","home"],["path","🗺","path"],["coach","🎙️","coach"],["studio","🎛️","studio"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["skills","🧩","skills"],["role","🎭","role"],["pitch","⏱","pitch"],["listen","🎧","listen"],["write","📝","write"],["academy","🎓","academy"],["exam","📋","exam"],["lab","🧪","lab"],["tools","🧰","tools"],["prog","📊","prog"]].forEach(x=>NAV.push(x));
+Object.assign(SCR,{path:"s-path",skills:"s-skills"});
+QUICK.push(["🗺","Path","path"],["🧩","Skills","skills"]);
+trLbl();
+window.addEventListener("online",()=>toast(S.lang==="bn"?"অনলাইন ✓":"Back online ✓"));
+window.addEventListener("offline",()=>toast(S.lang==="bn"?"ইন্টারনেট নেই":"You are offline"));
+window.addEventListener("unhandledrejection",e=>e.preventDefault());
 // ---- start (kept last so every module is initialised) ----
-i18n();go(S.done?"home":"onb");if(S.done)sync();
+i18n();cleanTree();go(S.done?"home":"onb");if(S.done)sync();
