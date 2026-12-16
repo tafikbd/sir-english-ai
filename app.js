@@ -67,6 +67,7 @@ const V={stream:null,rec:null,chunks:[],busy:false,call:false,hands:false,muted:
 let msgs=[],lines=[];
 const wv=el=>{$(el).innerHTML="<i></i>".repeat(28)};wv("#wave");wv("#pWave");
 function setStatus(k){$("#status").textContent="● "+t(k)}
+function note(r){[["✏️",r.fix],["💡",r.bn]].forEach(([i,x])=>{if(x){const d=document.createElement("div");d.className="bub ai";d.style.cssText="font-size:13px;opacity:.9;border-style:dashed";d.textContent=i+" "+x;$("#chatbox").appendChild(d)}});if(r.fix){S.mistakes.push({o:r.fix,c:"",bn:r.bn||""});save()}$("#chatbox").scrollTop=1e9}
 function bubble(role,text){const d=document.createElement("div");d.className="bub "+(role==="user"?"me":"ai");d.textContent=text;$("#chatbox").appendChild(d);$("#chatbox").scrollTop=1e9}
 function mime(){return["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||""}
 async function getMic(){if(V.stream&&V.stream.active)return V.stream;V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});return V.stream}
@@ -80,12 +81,12 @@ async function record(o){ // o:{auto,wave,onStop}
  const an=ctx.createAnalyser();an.fftSize=256;const src=ctx.createMediaStreamSource(st);src.connect(an);animate(an,o.wave||"#wave");
  let spoke=false,last=Date.now(),start=Date.now();const buf=new Uint8Array(an.fftSize);
  const vad=setInterval(()=>{if(!o.auto)return;an.getByteTimeDomainData(buf);let s=0;for(const v of buf)s+=(v-128)**2;const rms=Math.sqrt(s/buf.length);
-  if(rms>6){spoke=true;last=Date.now()}if(spoke&&Date.now()-last>1300)rec.state==="recording"&&rec.stop();if(!spoke&&Date.now()-start>12000)rec.state==="recording"&&rec.stop()},150);
+  if(rms>6){spoke=true;last=Date.now()}if(spoke&&Date.now()-last>1900)rec.state==="recording"&&rec.stop();if(!spoke&&Date.now()-start>12000)rec.state==="recording"&&rec.stop()},150);
  const done=new Promise(res=>{rec.onstop=()=>{clearInterval(vad);src.disconnect();cancelAnimationFrame(V.raf);res({blob:new Blob(V.chunks,{type:rec.mimeType||m||"audio/webm"}),spoke:o.auto?spoke:true})}});
  rec.start();setStatus("listening");return{rec,done}}
 async function transcribe(blob){const ext=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";const f=new FormData();f.append("file",blob,"a."+ext);return(await api("/api/ai/transcribe",f)).text}
 async function turn(text){bubble("user",text);msgs.push({role:"user",content:text});lines.push(text);setStatus("thinking");
- try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
+ try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);note(r);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
 function watchBarge(){let stop=false,iv;getMic().then(st=>{if(stop)return;const ctx=V.ctx||(V.ctx=new(window.AudioContext||window.webkitAudioContext)());const an=ctx.createAnalyser();an.fftSize=256;ctx.createMediaStreamSource(st).connect(an);const b=new Uint8Array(256);let n=0;
  iv=setInterval(()=>{an.getByteTimeDomainData(b);let s=0;for(const v of b)s+=(v-128)**2;n=Math.sqrt(s/256)>22?n+1:0;if(n>=3){V.stopFlag=true;if(V.audio){V.audio.pause();V.audio.dispatchEvent(new Event("ended"))}clearInterval(iv)}},100)}).catch(()=>{});return()=>{stop=true;clearInterval(iv)}}
 async function speak(text){if(V.muted){setStatus("idle");return after()}V.busy=true;V.stopFlag=false;const bg=V.barge&&V.call?watchBarge():null;if(!bg)stopMicTracks();setStatus("speaking");
@@ -176,6 +177,14 @@ $("#wTask").onclick=async()=>{try{const r=await api("/api/ai/gen",{kind:"task",l
 $("#wCheck").onclick=async()=>{const x=$("#wIn").value.trim();if(!x)return;$("#wOut").innerHTML="<p class='mu'>⏳ AI...</p>";try{const r=await api("/api/ai/gen",{kind:"writing",level:S.cefr,text:x});logMin(2);
  $("#wOut").innerHTML=`<div class="card"><b>Score ${esc(r.score)}/100</b> <span class="mu">(practice estimate)</span></div><div class="card ok"><b>Corrected</b><p>${esc(r.corrected)}</p></div><div class="card pro"><b>Improved</b><p>${esc(r.improved)}</p></div><div class="card"><p>${(r.issues||[]).map(esc).join("<br>")}</p><p>${esc(r.bn)}</p></div>`}catch(e){$("#wOut").innerHTML=""}};
 $("#bargeBtn").onclick=e=>{V.barge=!V.barge;e.target.style.borderColor=V.barge?"#22D3EE":"";toast(V.barge?"🎧 Headphones recommended / হেডফোন ব্যবহার করুন":"Interrupt off")};
+$("#fileBtn").onclick=()=>$("#fileIn").click();
+$("#fileIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)await sendFile(f)};
+function shrink(f){if(!f.type.startsWith("image/"))return Promise.resolve(f);return new Promise(res=>{const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{const s=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);res(b||f)},"image/jpeg",0.8)};img.onerror=()=>res(f);img.src=u})}
+async function sendFile(f){if(V.busy)return;const q=$("#msgIn").value.trim();$("#msgIn").value="";bubble("user","📎 "+f.name+(q?"\n"+q:""));setStatus("thinking");
+ try{const isImg=f.type.startsWith("image/"),blob=await shrink(f),fd=new FormData();fd.append("file",blob,isImg?f.name.replace(/\.\w+$/,"")+".jpg":f.name);fd.append("q",q);
+  const r=await api("/api/ai/upload",fd);
+  if(r.kind==="audio"){if(!r.text){bubble("assistant","…");setStatus("idle");return}await turn(r.text);return}
+  msgs.push({role:"user",content:"(Shared file: "+f.name+") "+(q||"Explain it.")});msgs.push({role:"assistant",content:String(r.reply).slice(0,600)});bubble("assistant",r.reply);logMin(1);setStatus("idle")}catch(e){setStatus("idle")}}
 // ---- init ----
 $("#langBtn").onclick=()=>{S.lang=S.lang==="bn"?"en":"bn";save();i18n()};$("#syncBtn").onclick=()=>sync().then(()=>toast("Synced"));
 $("#inName").value=S.name||(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user?TG.initDataUnsafe.user.first_name:"");
