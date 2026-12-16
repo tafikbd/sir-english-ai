@@ -131,6 +131,9 @@ def json_ai(system,prompt):
     if not m: raise RuntimeError('AI returned an invalid structured response')
     return json.loads(m.group(0))
 async def json_ai_async(system,prompt): return await asyncio.to_thread(json_ai,system,prompt)
+def safe_json(chunk,fallback_text):
+    try: return json.loads(chunk)
+    except Exception: return {'reply':fallback_text,'reply_bn':'','fix':'','topic_hint':''}
 
 async def start(update:Update,context:ContextTypes.DEFAULT_TYPE):
     keyboard=InlineKeyboardMarkup([[InlineKeyboardButton('Open Sir English AI',web_app=WebAppInfo(url=WEBAPP_URL))]])
@@ -166,7 +169,7 @@ async def user_load(request):
     return response({'user_id':uid,'profile':jload(row['profile']),'data':data,'mistakes':mistakes,'events':events,'is_admin':False,'is_premium':False})
 async def user_save(request):
     rate_limit(request); b=await request.json(); uid=user_id_from(request,b); require_user(uid)
-    allowed={k:v for k,v in b.items() if k not in ('user_id','is_admin','is_premium','premium','role','admin','xp','minutes','today_minutes','streak','last_practice_date')}
+    allowed={k:v for k,v in b.items() if k not in ('user_id','is_admin','is_premium','premium','role','admin','xp','minutes','today_minutes','streak','last_practice_date','today_date','mistakes')}
     data=save_user(uid,allowed)
     # Sync mistake records idempotently.
     if isinstance(b.get('mistakes'),list):
@@ -187,7 +190,7 @@ async def chat(request):
     persona_note={'friendly':'Be warm, encouraging and patient.','strict':'Be disciplined and direct but respectful; explain errors clearly.','partner':'Speak naturally like a conversation partner; avoid over-teaching.','interviewer':'Act as an interviewer; ask one realistic question at a time.'}.get(persona,'Be friendly and precise.')
     if not msg: raise web.HTTPBadRequest(text='message is required')
     history=b.get('history',[]) if isinstance(b.get('history'),list) else []; history=history[-8:]
-    system=f'''You are Coach Maya, a kind, precise, age-appropriate English teacher. Learner CEFR level: {level}. Track: {track}. Scenario: {scenario or 'general conversation'}. Explain in Bengali when useful. {persona_note} Reply naturally and briefly; ask one question at a time. Correct learner English gently. Return JSON with keys reply (English response), reply_bn (Bengali translation/explanation), fix (short correction or empty string), topic_hint (short next topic). If message is __START__, introduce the scenario and ask the first simple question. Do not claim to hear audio unless transcript is provided.'''
+    system=f'''You are Coach Maya, a kind, precise, age-appropriate English teacher. Learner CEFR level: {level}. Track: {track}. Scenario: {scenario or 'general conversation'}. Write the fix explanation in {"Bengali" if lang=="bn" else "English"}; reply_bn must always be a natural Bengali translation of reply. Keep reply under 60 words, spoken style, no markdown. {persona_note} Reply naturally and briefly; ask one question at a time. Correct learner English gently. Return JSON with keys reply (English response), reply_bn (Bengali translation/explanation), fix (short correction or empty string), topic_hint (short next topic). If message is __START__, introduce the scenario and ask the first simple question. Do not claim to hear audio unless transcript is provided.'''
     with db() as c:
         memrows=c.execute('SELECT kind,content FROM memories WHERE user_id=? ORDER BY updated_at DESC LIMIT 8',(uid,)).fetchall()
         missrows=c.execute('SELECT original,corrected,rule FROM mistakes WHERE user_id=? ORDER BY created_at DESC LIMIT 5',(uid,)).fetchall()
@@ -197,7 +200,7 @@ async def chat(request):
         if isinstance(x,dict) and x.get('role') in ('user','assistant') and x.get('content'): msgs.append({'role':x['role'],'content':str(x['content'])[:2000]})
     msgs.append({'role':'user','content':msg})
     try:
-        raw=await asyncio.to_thread(ai,msgs,.7,550); m=re.search(r'\{.*\}',raw,re.S); data=json.loads(m.group(0)) if m else {'reply':raw,'reply_bn':'','fix':'','topic_hint':''}
+        raw=await asyncio.to_thread(ai,msgs,.7,550); m=re.search(r'\{.*\}',raw,re.S); data=safe_json(m.group(0),raw) if m else {'reply':raw,'reply_bn':'','fix':'','topic_hint':''}
         return response({'reply':str(data.get('reply','')),'reply_bn':str(data.get('reply_bn','')),'fix':str(data.get('fix','')),'topic_hint':str(data.get('topic_hint',''))})
     except Exception as e: log.exception('chat failed'); return response({'error':'AI chat is temporarily unavailable','detail':str(e)[:240]},503)
 
@@ -234,9 +237,11 @@ async def grammar(request):
     except Exception as e: return response({'error':'Grammar analysis failed','detail':str(e)[:200]},503)
 async def report(request):
     rate_limit(request,12); b=await request.json(); transcript=b.get('transcript',[]); transcript=transcript if isinstance(transcript,list) else []
-    text='\n'.join(str(x.get('text','')) for x in transcript if isinstance(x,dict))[:7000] or str(b.get('text',''))[:7000]
+    learner=[x for x in transcript if isinstance(x,dict) and x.get('role') in (None,'user')]
+    text='\n'.join(str(x.get('text','')) for x in learner)[:7000] or str(b.get('text',''))[:7000]
+    if not text.strip(): return response({'error':'No learner speech to evaluate'},400)
     try:
-        d=await json_ai_async('Evaluate this English learner fairly. Return numeric overall,fluency,grammar,vocab,confidence,xp (0-50), strings mistake_original,mistake_corrected,mistake_rule,mistake_bangla,best_line,next_step. Do not invent speech evidence.',text)
+        d=await json_ai_async('Evaluate this English learner fairly. Only the learner own lines are provided. Return integers from 0 to 100 for overall,fluency,grammar,vocab,confidence, xp as an integer 0-50, strings mistake_original,mistake_corrected,mistake_rule,mistake_bangla,best_line,next_step. Do not invent speech evidence.',text)
         d['xp']=max(0,min(50,int(d.get('xp',0)))); return response(d)
     except Exception as e:return response({'error':'Report generation failed','detail':str(e)[:200]},503)
 async def pitch(request):
@@ -299,7 +304,8 @@ async def quiz_submit(request):
         c.execute("UPDATE attempts SET kind='quiz',score=?,details=? WHERE id=?",(score,json.dumps({'correct':correct,'total':total}),tid))
         c.execute('INSERT INTO events VALUES(?,?,?,?,?,?)',(str(uuid.uuid4()),uid,'quiz_completed',0,xp,now()))
     update_learning_totals(uid,0,xp)
-    return response({'score':score,'correct':correct,'total':total,'xp_earned':xp})
+    review=[{'answer_index':q.get('answer_index'),'explanation':q.get('explanation',''),'bangla':q.get('bangla','')} for q in qs]
+    return response({'score':score,'correct':correct,'total':total,'xp_earned':xp,'review':review})
 async def mistake_add(request):
     b=await request.json(); uid=user_id_from(request,b); require_user(uid); mid=str(b.get('id') or uuid.uuid4())
     with db() as c:c.execute('INSERT OR REPLACE INTO mistakes VALUES(?,?,?,?,?,?,?,?,?)',(mid,uid,str(b.get('original','')),str(b.get('corrected','')),str(b.get('natural','')),str(b.get('professional','')),str(b.get('bangla','')),str(b.get('rule','')),now()))
@@ -313,7 +319,7 @@ async def mistake_delete(request):
     with db() as c:c.execute('DELETE FROM mistakes WHERE id=? AND user_id=?',(mid,uid))
     return response({'ok':True})
 async def event_add(request):
-    rate_limit(request,6,3600)
+    rate_limit(request,120,3600)
     b=await request.json(); uid=user_id_from(request,b); require_user(uid); ev=str(b.get('event','practice'))[:80]
     if ev not in ('speaking_session','lesson_completed','flashcard_review'): raise web.HTTPBadRequest(text='Unsupported activity type')
     mins=max(1,min(float(b.get('minutes',1)),30)) if ev=='speaking_session' else (5 if ev=='lesson_completed' else 1)
@@ -396,7 +402,7 @@ async def profile_save(request):
 LEVELS=['A1','A2','B1','B2','C1','C2']
 
 async def placement_generate(request):
-    rate_limit(request,2,86400); b=await request.json(); uid=user_id_from(request,b); require_user(uid)
+    rate_limit(request,6,86400); b=await request.json(); uid=user_id_from(request,b); require_user(uid)
     level=str(b.get('level','A1'))[:2]
     if level not in LEVELS: level='A1'
     try:
@@ -504,24 +510,29 @@ async def telegram_webhook(request):
     if not tg: return response({'error':'Telegram bot is not configured'},503)
     data=await request.json(); await tg.process_update(Update.de_json(data,tg.bot)); return response({'ok':True})
 
+CORS_HEADERS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type,X-Telegram-Init-Data,X-Session-Token,X-Admin-Token','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Max-Age':'86400'}
+def with_cors(resp):
+    resp.headers.update(CORS_HEADERS); return resp
+PUBLIC_PATHS={'/api/session','/api/health','/webhook','/api/admin/overview'}
+
 @web.middleware
 async def middleware(request,handler):
-    if request.method=='OPTIONS': return web.Response(status=204,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,X-Telegram-Init-Data,X-Session-Token,X-Admin-Token'})
-    raw=request.headers.get('X-Telegram-Init-Data','')
+    if request.method=='OPTIONS': return web.Response(status=204,headers=CORS_HEADERS)
+    raw=request.headers.get('X-Telegram-Init-Data',''); token=request.headers.get('X-Session-Token','')
     if raw:
         verified=verify_telegram_init_data(raw)
-        if not verified: return response({'error':'Invalid or expired Telegram initData'},403)
+        if not verified: return with_cors(response({'error':'Invalid or expired Telegram initData','code':'bad_init_data'},403))
         request['verified_user_id']='tg_'+verified
-    elif request.headers.get('X-Session-Token'):
-        verified=verify_session(request.headers['X-Session-Token'])
-        if not verified:return response({'error':'Session expired. Refresh the app.'},401)
+    elif token:
+        verified=verify_session(token)
+        if not verified: return with_cors(response({'error':'Session expired. Refresh the app.','code':'session_expired'},401))
         request['verified_user_id']=verified
-    elif request.path!='/api/session' and request.path!='/api/health' and request.path!='/webhook' and request.path!='/api/admin/overview':
-        return response({'error':'A valid Telegram or browser session is required'},401)
+    elif request.path not in PUBLIC_PATHS:
+        return with_cors(response({'error':'A valid Telegram or browser session is required','code':'no_session'},401))
     try: resp=await handler(request)
-    except web.HTTPException as e: return response({'error':e.text or e.reason},e.status)
-    except Exception as e: log.exception('Unhandled request error'); return response({'error':'Internal server error'},500)
-    resp.headers['Access-Control-Allow-Origin']='*'; resp.headers['Access-Control-Allow-Headers']='Content-Type,X-Telegram-Init-Data,X-Session-Token,X-Admin-Token'; resp.headers['Access-Control-Allow-Methods']='GET,POST,OPTIONS'; return resp
+    except web.HTTPException as e: return with_cors(response({'error':e.text or e.reason},e.status))
+    except Exception: log.exception('Unhandled request error'); return with_cors(response({'error':'Internal server error'},500))
+    return with_cors(resp)
 
 def create_app():
     app=web.Application(middlewares=[middleware],client_max_size=MAX_BODY)
