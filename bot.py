@@ -21,7 +21,7 @@ DB_PATH = os.getenv("DATABASE_PATH", "sir_english.db")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 SECRET = (os.getenv("SESSION_SECRET") or BOT_TOKEN or "dev-secret").encode()
 FRONT = os.getenv("FRONTEND_URL", "https://tafikbd.github.io/sir-english-ai/")
-VISION_MODEL = os.getenv("VISION_MODEL", "openai/gpt-oss-120b")
+VISION_MODEL = os.getenv("VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "openai/gpt-oss-120b")
 STT_MODEL = os.getenv("STT_MODEL", "whisper-large-v3-turbo")
 VOICE = os.getenv("TTS_VOICE", "en-US-JennyNeural")
@@ -340,15 +340,20 @@ async def h_gen(r):
         o = await ai([{"role": "system", "content": sp}, {"role": "user", "content": tx}], True, 1000)
         add_xp(uid, 15, int(d.get("minutes", 1) or 1)); return web.json_response(o)
     raise web.HTTPBadRequest(text="kind")
-VISION_PREF = ["qwen/qwen3.6-27b"]
+
+VISION_PREF = ["meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]
 async def vision_model():
-    if VISION_MODEL: return VISION_MODEL
-    if "v" not in MODEL:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as ses:
-            async with ses.get("https://api.groq.com/openai/v1/models", headers={"Authorization": "Bearer " + GROQ_KEY}) as r:
-                ids = [m["id"] for m in (await r.json()).get("data", [])]
-        MODEL["v"] = next((m for m in VISION_PREF if m in ids), "")
+    if MODEL.get("v"): return MODEL["v"]
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as ses:
+        async with ses.get("https://api.groq.com/openai/v1/models", headers={"Authorization": "Bearer " + GROQ_KEY}) as r:
+            ids = [m["id"] for m in (await r.json()).get("data", []) if m.get("active", True)]
+    bad = {"openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3.6-27b", "qwen/qwen3-32b"}
+    vm = VISION_MODEL if (VISION_MODEL and VISION_MODEL in ids and VISION_MODEL not in bad) else ""
+    if not vm:
+        vm = next((m for m in VISION_PREF if m in ids), "")
+    MODEL["v"] = vm
     return MODEL["v"]
+
 def pdf_text(raw):
     from pypdf import PdfReader
     return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(raw)).pages[:30])
@@ -380,7 +385,6 @@ async def h_upload(r):
             {"role": "user", "content": [
                 {"type": "text", "text": q},
                 {"type": "image_url", "image_url": {"url": url}}]}]}
-        if "qwen" in vm: payload["reasoning_effort"] = "none"
         res = await groq_post("/chat/completions", json=payload)
         reply = re.sub(r"<think>.*?</think>", "", res["choices"][0]["message"]["content"] or "", flags=re.S).strip()
         kind = "image"
