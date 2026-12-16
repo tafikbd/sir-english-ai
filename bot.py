@@ -340,7 +340,7 @@ async def h_gen(r):
         o = await ai([{"role": "system", "content": sp}, {"role": "user", "content": tx}], True, 1000)
         add_xp(uid, 15, int(d.get("minutes", 1) or 1)); return web.json_response(o)
     raise web.HTTPBadRequest(text="kind")
-VISION_PREF = ["meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]
+VISION_PREF = ["qwen/qwen3.6-27b"]
 async def vision_model():
     if VISION_MODEL: return VISION_MODEL
     if "v" not in MODEL:
@@ -375,8 +375,15 @@ async def h_upload(r):
         vm = await vision_model()
         if not vm: raise web.HTTPBadRequest(text="Image reading is not configured: set VISION_MODEL env to a vision model on your Groq account")
         url = "data:%s;base64,%s" % (ctype if ctype.startswith("image") else "image/jpeg", base64.b64encode(data).decode())
-        res = await groq_post("/chat/completions", json={"model": vm, "max_tokens": 1100, "messages": [{"role": "system", "content": UP_SYS + nl_line()}, {"role": "user", "content": [{"type": "text", "text": q}, {"type": "image_url", "image_url": {"url": url}}]}]})
-        reply = res["choices"][0]["message"]["content"]; kind = "image"
+        payload = {"model": vm, "max_tokens": 1100, "messages": [
+            {"role": "system", "content": UP_SYS + nl_line()},
+            {"role": "user", "content": [
+                {"type": "text", "text": q},
+                {"type": "image_url", "image_url": {"url": url}}]}]}
+        if "qwen" in vm: payload["reasoning_effort"] = "none"
+        res = await groq_post("/chat/completions", json=payload)
+        reply = re.sub(r"<think>.*?</think>", "", res["choices"][0]["message"]["content"] or "", flags=re.S).strip()
+        kind = "image"
     else:
         if ext == "pdf":
             try: text = await asyncio.to_thread(pdf_text, data)
