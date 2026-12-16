@@ -9,7 +9,6 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch(e) {} },
   json(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e) { return d; } }
 };
-
 const API = (LS.get('sir.apiBase') || DEF_API).replace(/\/+$/, '');
 const tg = (window.Telegram && window.Telegram.WebApp) || null;
 const $ = (s, r = document) => r.querySelector(s);
@@ -23,20 +22,10 @@ const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
 
 const S = {
   lang: LS.get('sir.lang') || ((tgUser && tgUser.language_code === 'bn') ? 'bn' : 'en'),
-  auth: null,
-  token: LS.get('sir.session'),
-  uid: '',
-  route: 'home',
-  last: {},
-  health: null,
-  online: 'wait',
+  auth: null, token: LS.get('sir.session'), uid: '', route: 'home', last: {}, health: null, online: 'wait',
   user: { profile: {}, data: {}, mistakes: [], events: [] },
-  plan: null,
-  report: null,
-  quizState: null,
-  placementState: null,
-  pitchState: null,
-  lastGrammar: null
+  plan: null, report: null, quizState: null, placementState: null, pitchState: null, lastGrammar: null,
+  pitchStream: null, pitchTimer: null
 };
 
 const L = (en, bn) => S.lang === 'bn' ? bn : en;
@@ -46,6 +35,19 @@ const level = () => LEVELS.includes(P().level) ? P().level : 'A1';
 const views = {};
 let C = null;
 
+// Extra styles for quiz review & grammar clarity
+const extraCss = document.createElement('style');
+extraCss.textContent = `
+.opt{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.opt .mk{font-weight:700;font-size:.85rem;white-space:nowrap}
+.rev-box{border-left:3px solid var(--v);padding:8px 12px;margin:8px 0;background:rgba(255,255,255,.04);border-radius:10px;font-size:.88rem;line-height:1.55}
+.rev-box .bn{color:#c9d0f5;margin-top:4px}
+.del-line{color:#ffb4c0;text-decoration:line-through}
+.ins-line{color:#a7f3d0;font-weight:700}
+.quiz-lock .opt{pointer-events:none}
+`;
+document.head.appendChild(extraCss);
+
 const ICON = {
   mic: '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>',
   micoff: '<svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8M3 3l18 18"/></svg>',
@@ -53,16 +55,14 @@ const ICON = {
   vol: '<svg class="i" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>',
   stop: '<svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
   phone: '<svg class="i" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
-  back: '<svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
   pen: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   card: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>',
   quiz: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>',
   flag: '<svg class="i" viewBox="0 0 24 24"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg>',
-  file: '<svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg>',
-  trophy: '<svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>'
+  file: '<svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg>'
 };
 
-/* ---------- small UI helpers ---------- */
+/* ---------- UI helpers ---------- */
 function toast(msg, type, ms) {
   const box = $('#toasts'); if (!box) return;
   const el = document.createElement('div');
@@ -97,18 +97,6 @@ function modal(o) {
   m.classList.add('open');
   return m;
 }
-function confirmBox(title, msg, ok, danger) {
-  return new Promise(res => {
-    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
-    modal({
-      title, html: `<p class="mu">${esc(msg)}</p>`, onClose: () => fin(false),
-      actions: [
-        { label: L('Cancel','বাতিল'), cls: 'ghost', run: () => fin(false) },
-        { label: ok, cls: danger ? 'danger' : 'primary', run: () => fin(true) }
-      ]
-    });
-  });
-}
 async function busy(el, fn) {
   if (el && el.classList.contains('loading')) return;
   if (el) { el.classList.add('loading'); el.disabled = true; }
@@ -120,14 +108,13 @@ function md(src) {
   const lines = String(src || '').replace(/\r/g, '').split('\n');
   let out = '', list = '';
   const close = () => { if (list) { out += `</${list}>`; list = ''; } };
-  const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*(?!\s)(.+?)\*(?=[\s).,!?]|$)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<b>$1</b>');
+  const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<b>$1</b>');
   for (const raw of lines) {
     const l = raw.trim(); if (!l) { close(); continue; }
     let m;
     if ((m = l.match(/^#{1,6}\s+(.*)$/))) { close(); out += `<h4>${inl(m[1])}</h4>`; }
     else if ((m = l.match(/^[-*•]\s+(.*)$/))) { if (list !== 'ul') { close(); out += '<ul>'; list = 'ul'; } out += `<li>${inl(m[1])}</li>`; }
     else if ((m = l.match(/^\d+[.)]\s+(.*)$/))) { if (list !== 'ol') { close(); out += '<ol>'; list = 'ol'; } out += `<li>${inl(m[1])}</li>`; }
-    else if (/^[-_=]{3,}$/.test(l)) { close(); }
     else { close(); out += `<p>${inl(l)}</p>`; }
   }
   close(); return out || '<p>—</p>';
@@ -151,10 +138,7 @@ function reauth() {
   if (reauthing) return reauthing;
   reauthing = (async () => {
     try {
-      if (S.auth === 'tg') {
-        S.auth = 'web';
-        toast(L('Telegram login was rejected — using a browser session instead.', 'টেলিগ্রাম লগইন গ্রহণ হয়নি — ব্রাউজার সেশন ব্যবহার হচ্ছে।'), 'info');
-      }
+      if (S.auth === 'tg') S.auth = 'web';
       S.token = null; LS.del('sir.session');
       await newSession();
       return true;
@@ -212,15 +196,14 @@ async function refreshStats() {
   try { await loadUser(); } catch(e) { return; }
   if (!C && ['home', 'progress', 'profile'].includes(S.route)) render();
 }
-let saveT = null, saveWarned = false;
+let saveT = null;
 function saveData(part) {
   S.user.data = Object.assign({}, S.user.data, part); cacheUser();
   const body = Object.assign({}, saveData.q || {}, part); saveData.q = body;
   clearTimeout(saveT);
   saveT = setTimeout(async () => {
     const b = saveData.q; saveData.q = null;
-    try { await api('/api/user/save', { body: b }); saveWarned = false; }
-    catch(e) { if (!saveWarned) { saveWarned = true; toast(L('Could not sync settings to the server. They are saved on this device.', 'সেটিংস সার্ভারে সিঙ্ক হয়নি। এই ডিভাইসে সংরক্ষিত আছে।'), 'err'); } }
+    try { await api('/api/user/save', { body: b }); } catch(e) {}
   }, 500);
 }
 async function saveProfile(p) {
@@ -260,7 +243,7 @@ const Aud = {
     if (this.cache.has(key)) return this.cache.get(key).slice(0);
     const res = await api('/api/tts', { body: { text, rate: this.rate() }, raw: true, timeout: 60000 });
     const ab = await res.arrayBuffer();
-    if (!ab.byteLength) throw new Error(L('Empty audio from server', 'সার্ভার থেকে অডিও আসেনি'));
+    if (!ab.byteLength) throw new Error('Empty audio');
     if (this.cache.size > 24) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(key, ab.slice(0)); return ab;
   },
@@ -268,7 +251,7 @@ const Aud = {
   playBuf(buf) {
     return new Promise((resolve, reject) => {
       try {
-        if (this.ctx.state !== 'running') { reject(new Error('audio context suspended')); return; }
+        if (this.ctx.state !== 'running') { reject(new Error('suspended')); return; }
         const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.ctx.destination); this.src = s;
         this._done = resolve;
         s.onended = () => { if (this.src === s) this.src = null; const d = this._done; this._done = null; if (d) d(); };
@@ -281,31 +264,33 @@ const Aud = {
       const url = URL.createObjectURL(new Blob([ab], { type: 'audio/mpeg' }));
       const el = new Audio(url); this.el = el; this._done = resolve;
       const end = () => { URL.revokeObjectURL(url); if (this.el === el) this.el = null; const d = this._done; this._done = null; if (d) d(); };
-      el.onended = end; el.onerror = () => { URL.revokeObjectURL(url); reject(new Error('audio element error')); };
+      el.onended = end; el.onerror = () => { URL.revokeObjectURL(url); reject(new Error('audio error')); };
       el.play().catch(e => { URL.revokeObjectURL(url); reject(e); });
     });
   },
   synth(text) {
     return new Promise((resolve, reject) => {
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { reject(new Error('no speech synthesis')); return; }
-      const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = P().voice_speed === 'slow' ? .85 : P().voice_speed === 'fast' ? 1.15 : 1;
-      this._done = resolve; u.onend = () => { const d = this._done; this._done = null; if (d) d(); }; u.onerror = () => reject(new Error('speech synthesis error'));
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { reject(new Error('no synth')); return; }
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US';
+      u.rate = P().voice_speed === 'slow' ? .85 : P().voice_speed === 'fast' ? 1.15 : 1;
+      this._done = resolve; u.onend = () => { const d = this._done; this._done = null; if (d) d(); };
+      u.onerror = () => reject(new Error('synth error'));
       speechSynthesis.speak(u);
     });
   },
   async speak(text) {
     text = cleanSpeech(text).slice(0, 1100); if (!text) return;
     this.unlock(); this.stop();
-    let ab = null, netErr = null;
-    try { ab = await this.fetchAudio(text); } catch(e) { netErr = e; }
+    let ab = null;
+    try { ab = await this.fetchAudio(text); } catch(e) { ab = null; }
     if (ab) {
       if (this.ctx) {
-        try { await this.ctx.resume(); const buf = await this.decode(ab.slice(0)); await this.playBuf(buf); return; } catch(e) { console.warn('WebAudio failed', e); }
+        try { await this.ctx.resume(); const buf = await this.decode(ab.slice(0)); await this.playBuf(buf); return; } catch(e) {}
       }
-      try { await this.playEl(ab); return; } catch(e) { console.warn('HTMLAudio failed', e); }
+      try { await this.playEl(ab); return; } catch(e) {}
     }
-    try { await this.synth(text); if (netErr) toast(L('Server voice unavailable — used the device voice.', 'সার্ভার ভয়েস পাওয়া যায়নি — ডিভাইসের ভয়েস ব্যবহার হয়েছে।'), 'info'); return; } catch(e) {}
-    toast(netErr ? (L('Voice failed: ', 'ভয়েস ব্যর্থ: ') + netErr.message) : L('Audio is blocked. Tap the screen and try the speaker button again.', 'অডিও ব্লক হয়েছে। স্ক্রিনে ট্যাপ করে স্পিকার বাটন আবার চাপুন।'), 'err', 6000);
+    try { await this.synth(text); return; } catch(e) {}
+    toast(L('Audio is blocked. Tap the screen and try the speaker again.', 'অডিও ব্লক হয়েছে। স্ক্রিনে ট্যাপ করে আবার স্পিকার চাপুন।'), 'err', 5000);
   }
 };
 ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => Aud.unlock(), { passive: true, capture: true }));
@@ -320,9 +305,9 @@ const micSupported = () => !!(navigator.mediaDevices && navigator.mediaDevices.g
 const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
 function micError(e) {
   const n = e && e.name;
-  if (n === 'NotAllowedError' || n === 'SecurityError') return L('Microphone permission denied. Allow microphone for Telegram in phone settings. You can still type.', 'মাইক্রোফোনের অনুমতি দেওয়া হয়নি। ফোনের সেটিংসে টেলিগ্রামকে অনুমতি দিন। আপাতত টাইপ করতে পারেন।');
+  if (n === 'NotAllowedError' || n === 'SecurityError') return L('Microphone permission denied. Allow microphone for Telegram in phone settings.', 'মাইক্রোফোনের অনুমতি দেওয়া হয়নি। ফোনের সেটিংসে টেলিগ্রামকে অনুমতি দিন।');
   if (n === 'NotFoundError') return L('No microphone found. You can type instead.', 'মাইক্রোফোন পাওয়া যায়নি। টাইপ করতে পারেন।');
-  return L('Could not start the microphone. You can type instead.', 'মাইক্রোফোন চালু করা যায়নি। টাইপ করতে পারেন।');
+  return L('Could not start microphone. You can type instead.', 'মাইক্রোফোন চালু করা যায়নি। টাইপ করতে পারেন।');
 }
 function makeRec(stream) {
   const mime = pickMime();
@@ -331,7 +316,6 @@ function makeRec(stream) {
   mr.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
   const t0 = Date.now();
   return {
-    t0,
     start() { mr.start(250); },
     stop() {
       return new Promise(res => {
@@ -349,20 +333,9 @@ async function transcribe(blob) {
 }
 
 /* ---------- navigation ---------- */
-const GROUPS = {
-  home: ['home'],
-  maya: ['maya'],
-  learn: ['academy', 'docs', 'lab'],
-  practice: ['grammar', 'vocab', 'mistakes', 'quiz', 'pitch'],
-  me: ['progress', 'leaders', 'profile']
-};
-const DEFAULT_ROUTE = { home: 'home', maya: 'maya', learn: 'academy', practice: 'grammar', me: 'progress' };
-const TITLES = {
-  academy: ['Courses', 'কোর্স'], docs: ['Documents', 'ডকুমেন্ট'], lab: ['Learning Lab', 'ল্যাব'],
-  grammar: ['Grammar fix', 'গ্রামার ফিক্স'], vocab: ['Vocabulary', 'শব্দভান্ডার'], mistakes: ['My mistakes', 'আমার ভুল'],
-  quiz: ['Quizzes', 'কুইজ'], pitch: ['60-sec pitch', '৬০ সেকেন্ড পিচ'],
-  progress: ['Progress', 'অগ্রগতি'], leaders: ['Leaderboard', 'লিডারবোর্ড'], profile: ['Profile', 'প্রোফাইল']
-};
+const GROUPS = { home:['home'], maya:['maya'], learn:['academy','docs','lab'], practice:['grammar','vocab','mistakes','quiz','pitch'], me:['progress','leaders','profile'] };
+const DEFAULT_ROUTE = { home:'home', maya:'maya', learn:'academy', practice:'grammar', me:'progress' };
+const TITLES = { academy:['Courses','কোর্স'], docs:['Documents','ডকুমেন্ট'], lab:['Learning Lab','ল্যাব'], grammar:['Grammar fix','গ্রামার ফিক্স'], vocab:['Vocabulary','শব্দভান্ডার'], mistakes:['My mistakes','আমার ভুল'], quiz:['Quizzes','কুইজ'], pitch:['60-sec pitch','৬০ সেকেন্ড পিচ'], progress:['Progress','অগ্রগতি'], leaders:['Leaderboard','লিডারবোর্ড'], profile:['Profile','প্রোফাইল'] };
 const groupOf = r => Object.keys(GROUPS).find(g => GROUPS[g].includes(r)) || 'home';
 
 function go(route) {
@@ -414,7 +387,7 @@ views.onboarding = {
   html() {
     return `<div class="ob">
       <h1>${L('Welcome to Sir English AI','স্যার ইংরেজি এআই-তে স্বাগতম')}</h1>
-      <p class="mu">${L('Set your goal and daily practice time. You can change these anytime.','আপনার লক্ষ্য ও দৈনিক অনুশীলনের সময় ঠিক করুন। পরে যেকোনো সময় বদলাতে পারবেন।')}</p>
+      <p class="mu">${L('Set your goal and daily practice time.','আপনার লক্ষ্য ও দৈনিক অনুশীলনের সময় ঠিক করুন।')}</p>
       <label class="lb">${L('Your learning goal','আপনার শেখার লক্ষ্য')}</label>
       <select id="ob-goal">
         <option value="General English">${L('General English','সাধারণ ইংরেজি')}</option>
@@ -435,32 +408,22 @@ views.onboarding = {
 };
 
 /* ================= HOME ================= */
-const QA = [
-  ['grammar', ICON.pen, 'Grammar fix', 'গ্রামার ফিক্স'],
-  ['vocab', ICON.card, 'Vocabulary', 'শব্দভান্ডার'],
-  ['quiz', ICON.quiz, 'Quiz', 'কুইজ'],
-  ['pitch', ICON.mic, '60-sec pitch', '৬০ সেকেন্ড পিচ'],
-  ['mistakes', ICON.flag, 'My mistakes', 'আমার ভুল'],
-  ['docs', ICON.file, 'Documents', 'ডকুমেন্ট']
-];
-const PLAN_BN = { vocab: 'শব্দভান্ডার রিভিউ', grammar: 'গ্রামার মিনি-লেসন', speaking: 'কোচ মায়ার সাথে কথা বলুন', reading: 'পড়ুন ও সারাংশ লিখুন' };
-const PLAN_EN = { vocab: 'Vocabulary review', grammar: 'Grammar mini-lesson', speaking: 'Speak with Coach Maya', reading: 'Read and summarise' };
-const PLAN_GO = { vocab: 'vocab', grammar: 'grammar', speaking: 'maya', reading: 'quiz' };
-
+const QA = [['grammar', ICON.pen, 'Grammar fix', 'গ্রামার ফিক্স'], ['vocab', ICON.card, 'Vocabulary', 'শব্দভান্ডার'], ['quiz', ICON.quiz, 'Quiz', 'কুইজ'], ['pitch', ICON.mic, '60-sec pitch', '৬০ সেকেন্ড পিচ'], ['mistakes', ICON.flag, 'My mistakes', 'আমার ভুল'], ['docs', ICON.file, 'Documents', 'ডকুমেন্ট']];
+const PLAN_BN = { vocab:'শব্দভান্ডার রিভিউ', grammar:'গ্রামার মিনি-লেসন', speaking:'কোচ মায়ার সাথে কথা বলুন', reading:'পড়ুন ও সারাংশ লিখুন' };
+const PLAN_EN = { vocab:'Vocabulary review', grammar:'Grammar mini-lesson', speaking:'Speak with Coach Maya', reading:'Read and summarise' };
+const PLAN_GO = { vocab:'vocab', grammar:'grammar', speaking:'maya', reading:'quiz' };
 function dailyGoal() { return +P().daily_goal || +D().daily_goal || 10; }
 function planHTML(j) {
   const done = j.completed || [], tasks = j.tasks || [];
-  return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mu sm">${done.length}/${tasks.length} ${L('done', 'সম্পন্ন')} · ${j.goal || dailyGoal()} ${L('min goal', 'মিনিটের লক্ষ্য')}</span></div>` +
-    tasks.map(t => {
-      const ok = done.includes(t.id);
-      return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)">
-        <button class="ck ${ok ? 'on' : ''}" data-act="planDone" data-id="${esc(t.id)}">${ok ? '✓' : ''}</button>
-        <div class="grow"><div style="${ok ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(S.lang === 'bn' ? (PLAN_BN[t.id] || t.title) : (PLAN_EN[t.id] || t.title))}</div><small class="mu">${t.minutes} ${L('min', 'মিনিট')}</small></div>
-        <button class="btn sm" data-act="go" data-to="${PLAN_GO[t.id] || 'home'}">${L('Go', 'যান')}</button>
-      </div>`;
-    }).join('');
+  return tasks.map(t => {
+    const ok = done.includes(t.id);
+    return `<div class="row" style="padding:8px 0;border-top:1px solid var(--line)">
+      <button class="ck ${ok ? 'on' : ''}" data-act="planDone" data-id="${esc(t.id)}">${ok ? '✓' : ''}</button>
+      <div class="grow"><div style="${ok ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(S.lang === 'bn' ? (PLAN_BN[t.id] || t.title) : (PLAN_EN[t.id] || t.title))}</div><small class="mu">${t.minutes} ${L('min','মিনিট')}</small></div>
+      <button class="btn sm" data-act="go" data-to="${PLAN_GO[t.id] || 'home'}">${L('Go','যান')}</button>
+    </div>`;
+  }).join('');
 }
-
 views.home = {
   html() {
     const d = D(), p = P(), goal = dailyGoal();
@@ -469,42 +432,33 @@ views.home = {
     const yd = utcDay(new Date(Date.now() - 864e5));
     const streak = (d.last_practice_date === utcDay() || d.last_practice_date === yd) ? (+d.streak || 0) : 0;
     return `<section class="card glow">
-      <div class="hero-t"><div class="orb sm" data-s="ready">M</div><div><h1>${p.name ? esc(L('Hi, ', 'হাই, ') + p.name) : L('Welcome back', 'স্বাগতম')}</h1><p class="mu">${L('Practise speaking every day with Coach Maya.', 'কোচ মায়ার সাথে প্রতিদিন কথা বলার অনুশীলন করুন।')}</p></div></div>
-      <button class="btn primary block" data-act="go" data-to="maya">${ICON.phone}<span>${L('Start a call with Coach Maya', 'কোচ মায়ার সাথে কল শুরু করুন')}</span></button>
+      <div class="hero-t"><div class="orb sm" data-s="ready">M</div><div><h1>${p.name ? esc(L('Hi, ','হাই, ') + p.name) : L('Welcome back','স্বাগতম')}</h1><p class="mu">${L('Practise speaking every day with Coach Maya.','কোচ মায়ার সাথে প্রতিদিন কথা বলার অনুশীলন করুন।')}</p></div></div>
+      <button class="btn primary block" data-act="go" data-to="maya">${ICON.phone}<span>${L('Start a call with Coach Maya','কোচ মায়ার সাথে কল শুরু করুন')}</span></button>
     </section>
     <div class="grid2">
-      <div class="stat"><span class="k">${L('CEFR level', 'CEFR লেভেল')}</span><b class="v">${level()}</b></div>
+      <div class="stat"><span class="k">${L('CEFR level','CEFR লেভেল')}</span><b class="v">${level()}</b></div>
       <div class="stat"><span class="k">XP</span><b class="v">${+d.xp || 0}</b></div>
-      <div class="stat"><span class="k">${L('Streak', 'স্ট্রিক')}</span><b class="v">${streak}<small> ${L('days', 'দিন')}</small></b></div>
-      <div class="stat"><span class="k">${L('Minutes today', 'আজকের মিনিট')}</span><b class="v">${tm}<small>/${goal}</small></b><div class="bar"><i style="width:${pct}%"></i></div></div>
+      <div class="stat"><span class="k">${L('Streak','স্ট্রিক')}</span><b class="v">${streak}<small> ${L('days','দিন')}</small></b></div>
+      <div class="stat"><span class="k">${L('Minutes today','আজকের মিনিট')}</span><b class="v">${tm}<small>/${goal}</small></b><div class="bar"><i style="width:${pct}%"></i></div></div>
     </div>
-    <div class="sec-h"><h2>${L("Today's plan", 'আজকের পরিকল্পনা')}</h2></div>
+    <div class="sec-h"><h2>${L("Today's plan",'আজকের পরিকল্পনা')}</h2></div>
     <div class="card" id="plan">${S.plan ? planHTML(S.plan) : spin()}</div>
-    <div class="sec-h"><h2>${L('Quick actions', 'দ্রুত অ্যাকশন')}</h2></div>
-    <div class="grid3 qa">${QA.map(q => `<button type="button" data-act="go" data-to="${q[0]}">${q[1]}<span>${L(q[2], q[3])}</span></button>`).join('')}</div>`;
+    <div class="sec-h"><h2>${L('Quick actions','দ্রুত অ্যাকশন')}</h2></div>
+    <div class="grid3 qa">${QA.map(q => `<button type="button" data-act="go" data-to="${q[0]}">${q[1]}<span>${L(q[2],q[3])}</span></button>`).join('')}</div>`;
   },
   async mount() {
-    const el = $('#plan');
     try {
       const j = await api('/api/study-plan', { body: { daily_goal: dailyGoal() }, timeout: 45000 });
       S.plan = j;
       const e2 = $('#plan'); if (e2 && S.route === 'home') e2.innerHTML = planHTML(j);
-    } catch(e) { if (el && !S.plan) el.innerHTML = errBox(e); }
+    } catch(e) {}
   }
 };
 
 /* ================= COACH MAYA ================= */
-const SCEN = [
-  ['General conversation', 'সাধারণ কথোপকথন', 'A1'],
-  ['Daily Conversation', 'দৈনন্দিন কথোপকথন', 'A1'],
-  ['Restaurant', 'রেস্টুরেন্ট', 'A1'],
-  ['Job Interview', 'জব ইন্টারভিউ', 'A2'],
-  ['IELTS Speaking', 'IELTS স্পিকিং', 'B1'],
-  ['Negotiation', 'নেগোশিয়েশন', 'B2'],
-  ['Startup Pitch', 'স্টার্টআপ পিচ', 'B2']
-];
-const PERSONAS = [['friendly', 'Friendly teacher', 'বন্ধুসুলভ শিক্ষক'], ['strict', 'Strict teacher', 'কড়া শিক্ষক'], ['partner', 'Conversation partner', 'কথোপকথনের সঙ্গী'], ['interviewer', 'Interviewer', 'ইন্টারভিউয়ার']];
-const callPrefs = () => Object.assign({ level: level(), scenario: 'General conversation', lang: S.lang, persona: 'friendly', hf: false }, LS.json('sir.call', {}));
+const SCEN = [['General conversation','সাধারণ কথোপকথন','A1'],['Daily Conversation','দৈনন্দিন কথোপকথন','A1'],['Restaurant','রেস্টুরেন্ট','A1'],['Job Interview','জব ইন্টারভিউ','A2'],['IELTS Speaking','IELTS স্পিকিং','B1'],['Negotiation','নেগোশিয়েশন','B2'],['Startup Pitch','স্টার্টআপ পিচ','B2']];
+const PERSONAS = [['friendly','Friendly teacher','বন্ধুসুলভ শিক্ষক'],['strict','Strict teacher','কড়া শিক্ষক'],['partner','Conversation partner','কথোপকথনের সঙ্গী'],['interviewer','Interviewer','ইন্টারভিউয়ার']];
+const callPrefs = () => Object.assign({ level: level(), scenario: 'General conversation', lang: S.lang, persona: 'friendly', hf: true }, LS.json('sir.call', {}));
 const scenOpts = (lv, sel) => SCEN.map(s => {
   const lock = ORDER[lv] < ORDER[s[2]];
   return `<option value="${s[0]}" ${s[0] === sel ? 'selected' : ''}>${lock ? '🔒 ' : ''}${esc(L(s[0], s[1]))}${lock ? ' (' + s[2] + '+)' : ''}</option>`;
@@ -514,82 +468,52 @@ const mmss = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s /
 function setupHTML() {
   const p = callPrefs();
   return `<div class="card glow">
-    <div class="hero-t"><div class="orb" data-s="ready">M</div><div><h1>Coach Maya</h1><p class="mu">${L('Live English speaking call', 'লাইভ ইংরেজি স্পিকিং কল')}</p></div></div>
-    <label class="lb" for="cs-level">${L('Your level', 'আপনার লেভেল')}</label>
+    <div class="hero-t"><div class="orb" data-s="ready">M</div><div><h1>Coach Maya</h1><p class="mu">${L('Live English speaking call','লাইভ ইংরেজি স্পিকিং কল')}</p></div></div>
+    <label class="lb" for="cs-level">${L('Your level','আপনার লেভেল')}</label>
     <select id="cs-level" data-chg="setupLevel">${LEVELS.map(l => `<option ${l === p.level ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <label class="lb" for="cs-scen">${L('Topic / scenario', 'বিষয় / পরিস্থিতি')}</label>
+    <label class="lb" for="cs-scen">${L('Topic / scenario','বিষয় / পরিস্থিতি')}</label>
     <select id="cs-scen">${scenOpts(p.level, p.scenario)}</select>
-    <label class="lb" for="cs-lang">${L('Explanations in', 'ব্যাখ্যার ভাষা')}</label>
+    <label class="lb" for="cs-lang">${L('Explanations in','ব্যাখ্যার ভাষা')}</label>
     <select id="cs-lang"><option value="bn" ${p.lang === 'bn' ? 'selected' : ''}>বাংলা</option><option value="en" ${p.lang === 'en' ? 'selected' : ''}>English</option></select>
-    <label class="lb" for="cs-persona">${L('Teacher style', 'শিক্ষকের ধরন')}</label>
+    <label class="lb" for="cs-persona">${L('Teacher style','শিক্ষকের ধরন')}</label>
     <select id="cs-persona">${PERSONAS.map(x => `<option value="${x[0]}" ${x[0] === p.persona ? 'selected' : ''}>${esc(L(x[1], x[2]))}</option>`).join('')}</select>
-    <div class="setrow"><div><b>${L('Hands-free mode', 'হ্যান্ডস-ফ্রি মোড')}</b><div class="mu sm">${L('Maya listens automatically and replies when you pause.', 'আপনি থামলে মায়া নিজে থেকে শুনে উত্তর দেয়।')}</div></div>
+    <div class="setrow"><div><b>${L('Hands-free mode','হ্যান্ডস-ফ্রি মোড')}</b><div class="mu sm">${L('ON by default: Maya listens automatically and replies when you pause.','ডিফল্টে চালু: আপনি থামলে মায়া নিজে থেকে শুনে উত্তর দেয়।')}</div></div>
     <label class="sw"><input type="checkbox" id="cs-hf" ${p.hf ? 'checked' : ''}><i></i></label></div>
-    <button class="btn primary block" data-act="startCall" style="margin-top:6px">${ICON.phone}<span>${L('Start call', 'কল শুরু করুন')}</span></button>
-    <p class="note">${L('Your browser will ask for microphone access. If it fails you can still type to Maya.', 'মাইক্রোফোনের অনুমতি চাইবে। না পেলেও মায়াকে টাইপ করে লিখতে পারবেন।')}</p>
+    <button class="btn primary block" data-act="startCall" style="margin-top:6px">${ICON.phone}<span>${L('Start call','কল শুরু করুন')}</span></button>
+    <p class="note">${L('Allow microphone when asked. If microphone fails, you can still type to Maya.','জিজ্ঞেস করলে মাইক্রোফোনের অনুমতি দিন। না পেলেও মায়াকে টাইপ করে লিখতে পারবেন।')}</p>
   </div>`;
 }
 function callHTML() {
   return `<div class="call">
-    <div class="call-top"><div class="orb" id="orb" data-s="ready">M</div><div class="tx"><div class="call-st" id="cst">${L('Connecting…', 'সংযোগ হচ্ছে…')}</div><div class="mu sm">${esc(L(C.scenario, (SCEN.find(s => s[0] === C.scenario) || [])[1] || C.scenario))} · ${C.level}</div></div><div class="timer" id="ctm">00:00</div></div>
+    <div class="call-top"><div class="orb" id="orb" data-s="ready">M</div><div class="tx"><div class="call-st" id="cst">${L('Connecting…','সংযোগ হচ্ছে…')}</div><div class="mu sm">${esc(L(C.scenario, (SCEN.find(s => s[0] === C.scenario) || [])[1] || C.scenario))} · ${C.level}</div></div><div class="timer" id="ctm">00:00</div></div>
     <div class="tr" id="tr"></div>
-    <div class="call-in"><input id="ctext" type="text" enterkeyhint="send" autocomplete="off" placeholder="${L('Or type here…', 'অথবা এখানে লিখুন…')}"><button class="btn primary icon" data-act="sendText" aria-label="${L('Send', 'পাঠান')}">${ICON.send}</button></div>
-    <div class="call-sub"><label class="sw"><input type="checkbox" id="chf" data-chg="toggleHF" ${C.handsfree ? 'checked' : ''}><i></i><span class="sm">${L('Hands-free', 'হ্যান্ডস-ফ্রি')}</span></label><div class="vm" aria-hidden="true"><i id="vm"></i></div></div>
+    <div class="call-in"><input id="ctext" type="text" enterkeyhint="send" autocomplete="off" placeholder="${L('Or type here…','অথবা এখানে লিখুন…')}"><button class="btn primary icon" data-act="sendText" aria-label="${L('Send','পাঠান')}">${ICON.send}</button></div>
+    <div class="call-sub"><label class="sw"><input type="checkbox" id="chf" data-chg="toggleHF" ${C.handsfree ? 'checked' : ''}><i></i><span class="sm">${L('Hands-free','হ্যান্ডস-ফ্রি')}</span></label><div class="vm" aria-hidden="true"><i id="vm"></i></div></div>
     <div class="call-ctl">
-      <button class="ctl" id="cmute" data-act="mute" aria-label="${L('Mute', 'মিউট')}">${ICON.mic}</button>
-      <div class="micwrap"><button class="mic" id="cmic" data-act="mic" aria-label="${L('Talk', 'কথা বলুন')}">${ICON.mic}</button><small id="cmcap">${L('Tap to speak', 'কথা বলতে ট্যাপ করুন')}</small></div>
-      <button class="ctl end" data-act="endCall" aria-label="${L('End call', 'কল শেষ')}">${ICON.phone}</button>
+      <button class="ctl" id="cmute" data-act="mute" aria-label="${L('Mute','মিউট')}">${ICON.mic}</button>
+      <div class="micwrap"><button class="mic" id="cmic" data-act="mic" aria-label="${L('Talk','কথা বলুন')}">${ICON.mic}</button><small id="cmcap">${L('Tap to speak','কথা বলতে ট্যাপ করুন')}</small></div>
+      <button class="ctl end" data-act="endCall" aria-label="${L('End call','কল শেষ')}">${ICON.phone}</button>
     </div>
   </div>`;
 }
 function reportHTML() {
   const r = S.report; if (!r) return setupHTML();
   const score = (label, val) => `<div class="stat"><span class="k">${esc(label)}</span><b class="v">${val ?? '—'}</b></div>`;
-  return `<div class="card glow">
-    <h1>${L('Session report', 'সেশনের রিপোর্ট')}</h1>
-    <p class="mu">${esc(L('Topic', 'বিষয়'))}: ${esc(r.topic || '')} · ${r.minutes || 1} ${L('min', 'মিনিট')} · +${r.xp || 0} XP</p>
-  </div>
-  <div class="grid2">
-    ${score(L('Overall', 'সামগ্রিক'), r.overall)}
-    ${score(L('Fluency', 'সাবলীলতা'), r.fluency)}
-    ${score(L('Grammar', 'গ্রামার'), r.grammar)}
-    ${score(L('Vocabulary', 'শব্দভান্ডার'), r.vocab)}
-  </div>
-  ${r.mistake_original ? `<div class="card">
-    <h3>${L('Mistake correction', 'ভুল সংশোধন')}</h3>
-    <div class="res-sec warn"><div class="k">${L('Original', 'আসল')}</div><del>${esc(r.mistake_original)}</del></div>
-    <div class="res-sec good"><div class="k">${L('Corrected', 'সংশোধিত')}</div><ins>${esc(r.mistake_corrected || '')}</ins></div>
-    ${r.mistake_bangla ? `<p class="mu">${esc(r.mistake_bangla)}</p>` : ''}
-    <button class="btn sm" data-act="saveReportMistake">${L('Save as mistake', 'ভুল হিসেবে সেভ করুন')}</button>
-  </div>` : ''}
-  ${r.best_line ? `<div class="card"><div class="res-sec good"><div class="k">${L('Best line', 'সেরা বাক্য')}</div><b>${esc(r.best_line)}</b></div></div>` : ''}
-  ${r.next_step ? `<div class="card"><div class="k mu">${L('Next step', 'পরবর্তী ধাপ')}</div><p>${esc(r.next_step)}</p></div>` : ''}
-  ${r.pitch ? `<div class="card"><h3>${L('Pitch feedback', 'পিচ ফিডব্যাক')}</h3>
-    <div class="score-row">
-      ${score(L('Clarity', 'স্পষ্টতা'), r.pitch.clarity)}
-      ${score(L('Confidence', 'আত্মবিশ্বাস'), r.pitch.confidence)}
-    </div>
-    <p class="mu">${esc(r.pitch.pace || '')}</p>
-    <p>${esc(r.pitch.tip || '')}</p>
-  </div>` : ''}
-  <div class="row">
-    <button class="btn primary grow" data-act="backToSetup">${L('Practice again', 'আবার অনুশীলন')}</button>
-    <button class="btn grow" data-act="go" data-to="home">${L('Home', 'হোম')}</button>
-  </div>`;
+  return `<div class="card glow"><h1>${L('Session report','সেশনের রিপোর্ট')}</h1><p class="mu">${esc(L('Topic','বিষয়'))}: ${esc(r.topic || '')} · ${r.minutes || 1} ${L('min','মিনিট')} · +${r.xp || 0} XP</p></div>
+  <div class="grid2">${score(L('Overall','সামগ্রিক'), r.overall)}${score(L('Fluency','সাবলীলতা'), r.fluency)}${score(L('Grammar','গ্রামার'), r.grammar)}${score(L('Vocabulary','শব্দভান্ডার'), r.vocab)}</div>
+  ${r.mistake_original ? `<div class="card"><h3>${L('Mistake correction','ভুল সংশোধন')}</h3>
+    <div class="res-sec warn"><div class="k">${L('Original','আসল')}</div><del class="del-line">${esc(r.mistake_original)}</del></div>
+    <div class="res-sec good"><div class="k">${L('Corrected','সংশোধিত')}</div><ins class="ins-line">${esc(r.mistake_corrected || '')}</ins></div>
+    ${r.mistake_bangla ? `<div class="rev-box"><div class="bn">🇧🇩 ${esc(r.mistake_bangla)}</div></div>` : ''}
+    <button class="btn sm" data-act="saveReportMistake">${L('Save as mistake','ভুল হিসেবে সেভ করুন')}</button></div>` : ''}
+  ${r.best_line ? `<div class="card"><div class="res-sec good"><div class="k">${L('Best line','সেরা বাক্য')}</div><b>${esc(r.best_line)}</b></div></div>` : ''}
+  ${r.next_step ? `<div class="card"><div class="k mu">${L('Next step','পরবর্তী ধাপ')}</div><p>${esc(r.next_step)}</p></div>` : ''}
+  ${r.pitch ? `<div class="card"><h3>${L('Pitch feedback','পিচ ফিডব্যাক')}</h3><div class="score-row">${score(L('Clarity','স্পষ্টতা'), r.pitch.clarity)}${score(L('Confidence','আত্মবিশ্বাস'), r.pitch.confidence)}</div><p class="mu">${esc(r.pitch.pace || '')}</p><p>${esc(r.pitch.tip || '')}</p></div>` : ''}
+  <div class="row"><button class="btn primary grow" data-act="backToSetup">${L('Practice again','আবার অনুশীলন')}</button><button class="btn grow" data-act="go" data-to="home">${L('Home','হোম')}</button></div>`;
 }
 views.maya = { html() { return C && C.active ? callHTML() : (S.report ? reportHTML() : setupHTML()); } };
 
-const STATUS = {
-  connecting: ['Connecting…', 'সংযোগ হচ্ছে…'],
-  ready: ['Ready', 'প্রস্তুত'],
-  listening: ['Listening…', 'শুনছি…'],
-  hearing: ['Hearing you…', 'শুনতে পাচ্ছি…'],
-  recording: ['Recording — tap to send', 'রেকর্ড হচ্ছে — পাঠাতে ট্যাপ করুন'],
-  transcribing: ['Transcribing…', 'লেখায় রূপান্তর হচ্ছে…'],
-  thinking: ['Thinking…', 'ভাবছি…'],
-  speaking: ['Speaking…', 'বলছি…'],
-  muted: ['Muted', 'মিউট']
-};
+const STATUS = { connecting:['Connecting…','সংযোগ হচ্ছে…'], ready:['Ready','প্রস্তুত'], listening:['Listening…','শুনছি…'], hearing:['Hearing you…','শুনতে পাচ্ছি…'], recording:['Recording — tap to send','রেকর্ড হচ্ছে — পাঠাতে ট্যাপ করুন'], transcribing:['Transcribing…','লেখায় রূপান্তর হচ্ছে…'], thinking:['Thinking…','ভাবছি…'], speaking:['Speaking…','বলছি…'], muted:['Muted','মিউট'] };
 const idleStatus = () => C.muted ? 'muted' : (C.handsfree && C.micOk ? 'listening' : 'ready');
 
 function setStatus(k) {
@@ -604,9 +528,7 @@ function setStatus(k) {
     mic.innerHTML = rec ? ICON.stop : ICON.mic;
     mic.disabled = !!(C.busy && !rec) || C.aiSpeaking;
   }
-  if (cap) cap.textContent = C.rec
-    ? L('Tap to send', 'পাঠাতে ট্যাপ করুন')
-    : (C.handsfree && C.micOk ? L('Auto-listening · tap to speak now', 'অটো শুনছি · এখনই বলতে ট্যাপ') : L('Tap to speak', 'কথা বলতে ট্যাপ করুন'));
+  if (cap) cap.textContent = C.rec ? L('Tap to send','পাঠাতে ট্যাপ করুন') : (C.handsfree && C.micOk ? L('Auto-listening · tap to speak now','অটো শুনছি · এখনই বলতে ট্যাপ') : L('Tap to speak','কথা বলতে ট্যাপ করুন'));
 }
 function addBubble(role, d) {
   const tr = $('#tr'); if (!tr) return document.createElement('div');
@@ -615,53 +537,31 @@ function addBubble(role, d) {
   else if (role === 'pending') { el.className = 'b ai pending'; el.textContent = d.text; }
   else if (role === 'sys') {
     el.className = 'b sys';
-    el.innerHTML = esc(d.text) + (d.retry ? `<div style="margin-top:8px"><button class="btn sm" data-act="retryStart">${L('Retry', 'আবার চেষ্টা')}</button></div>` : '');
+    el.innerHTML = esc(d.text) + (d.retry ? `<div style="margin-top:8px"><button class="btn sm" data-act="retryStart">${L('Retry','আবার চেষ্টা')}</button></div>` : '');
   } else {
     el.className = 'b ai';
-    el.innerHTML = `<div>${esc(d.reply)}</div>${d.reply_bn && C.lang === 'bn' ? `<div class="bn">${esc(d.reply_bn)}</div>` : ''}${d.fix ? `<div class="fix">✏ ${esc(d.fix)}</div>` : ''}<button class="rp" type="button" data-act="say" data-text="${esc(d.reply)}" aria-label="${L('Play', 'শুনুন')}">${ICON.vol}</button>`;
+    el.innerHTML = `<div>${esc(d.reply)}</div>${d.reply_bn && C.lang === 'bn' ? `<div class="bn">${esc(d.reply_bn)}</div>` : ''}${d.fix ? `<div class="fix">✏ ${esc(d.fix)}</div>` : ''}<button class="rp" type="button" data-act="say" data-text="${esc(d.reply)}" aria-label="${L('Play','শুনুন')}">${ICON.vol}</button>`;
   }
   tr.appendChild(el); tr.scrollTop = tr.scrollHeight; return el;
 }
 
-/* ---- Call internals ---- */
-let vadRaf = 0, vadCtx = null, vadAnalyser = null;
-
+let vadRaf = 0, vadAnalyser = null;
 function stopVAD() {
   cancelAnimationFrame(vadRaf); vadRaf = 0;
   try { vadAnalyser && vadAnalyser.disconnect(); } catch(e) {}
   vadAnalyser = null;
 }
-function stopRec() {
-  if (C && C.rec) {
-    try { C.rec.stop(); } catch(e) {}
-    C.rec = null;
-  }
-}
+function stopRec() { if (C && C.rec) { try { C.rec.stop(); } catch(e) {} C.rec = null; } }
 
 async function callChat(text, isStart = false) {
   if (!C || !C.active) return;
   if (C.busy && !isStart) return;
   C.busy = true; Aud.stop(); C.aiSpeaking = false; stopVAD(); stopRec();
-  if (!isStart) {
-    addBubble('user', { text });
-    C.hist.push({ role: 'user', text });
-    C.log.push({ role: 'user', text });
-  }
+  if (!isStart) { addBubble('user', { text }); C.hist.push({ role: 'user', text }); C.log.push({ role: 'user', text }); }
   setStatus('thinking');
-  const pend = addBubble('pending', { text: L('Maya is thinking…', 'মায়া ভাবছে…') });
+  const pend = addBubble('pending', { text: L('Maya is thinking…','মায়া ভাবছে…') });
   try {
-    const res = await api('/api/ai/chat', {
-      body: {
-        message: text,
-        level: C.level,
-        track: P().goal || 'General',
-        scenario: C.scenario,
-        persona: C.persona,
-        lang: C.lang,
-        history: C.hist.slice(-10)
-      },
-      timeout: 60000
-    });
+    const res = await api('/api/ai/chat', { body: { message: text, level: C.level, track: P().goal || 'General', scenario: C.scenario, persona: C.persona, lang: C.lang, history: C.hist.slice(-10) }, timeout: 60000 });
     pend.remove();
     const reply = String(res.reply || '');
     const reply_bn = String(res.reply_bn || '');
@@ -671,7 +571,7 @@ async function callChat(text, isStart = false) {
     C.log.push({ role: 'ai', text: reply, reply_bn, fix });
     C.busy = false;
     if (reply) {
-      C.aiSpeaking = true; setStatus('speaking');
+      C.aiSpeaking = true; setStatus('speaking'); Aud.unlock();
       await Aud.speak(reply);
       C.aiSpeaking = false;
     }
@@ -680,9 +580,8 @@ async function callChat(text, isStart = false) {
       if (C.handsfree && C.micOk && !C.muted) startVAD();
     }
   } catch(e) {
-    pend.remove();
-    C.busy = false;
-    addBubble('sys', { text: e.message || L('Request failed', 'রিকোয়েস্ট ব্যর্থ'), retry: true });
+    pend.remove(); C.busy = false;
+    addBubble('sys', { text: e.message || L('Request failed','রিকোয়েস্ট ব্যর্থ'), retry: true });
     setStatus(C.active ? idleStatus() : 'ready');
   }
 }
@@ -692,10 +591,10 @@ async function startVAD() {
   if (!C || !C.active || !C.handsfree || !C.micOk || C.muted || !C.stream) return;
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!vadCtx) vadCtx = new AC();
-    if (vadCtx.state !== 'running') await vadCtx.resume();
-    const src = vadCtx.createMediaStreamSource(C.stream);
-    vadAnalyser = vadCtx.createAnalyser();
+    if (!Aud.ctx) Aud.ctx = new AC();
+    if (Aud.ctx.state !== 'running') await Aud.ctx.resume();
+    const src = Aud.ctx.createMediaStreamSource(C.stream);
+    vadAnalyser = Aud.ctx.createAnalyser();
     vadAnalyser.fftSize = 1024;
     src.connect(vadAnalyser);
     const arr = new Uint8Array(vadAnalyser.fftSize);
@@ -711,26 +610,24 @@ async function startVAD() {
       const canListen = !C.aiSpeaking && !C.busy;
       if (canListen && rms > 0.035) {
         silenceAt = 0;
-        if (!active) {
-          active = true;
-          try { C.rec = makeRec(C.stream); C.rec.start(); setStatus('hearing'); } catch(e) {}
-        }
+        if (!active) { active = true; try { C.rec = makeRec(C.stream); C.rec.start(); setStatus('hearing'); } catch(e) {} }
       } else if (active) {
         if (!silenceAt) silenceAt = Date.now();
         if (Date.now() - silenceAt > 1100 && C.rec) {
           active = false; silenceAt = 0;
           const rec = C.rec; C.rec = null;
-          rec.stop().then(async ({ blob, ms }) => {
+          rec.stop().then(async ({ blob }) => {
             if (!C || !C.active) return;
             if (blob.size < 800) { setStatus(idleStatus()); return; }
             setStatus('transcribing');
             try {
               const txt = await transcribe(blob);
               if (txt) await callChat(txt);
-              else setStatus(idleStatus());
+              else { toast(L('No speech detected','কোনো কথা শোনা যায়নি'), 'info'); setStatus(idleStatus()); startVAD(); }
             } catch(err) {
-              toast(err.message || L('Transcription failed', 'ট্রান্সক্রিপশন ব্যর্থ'), 'err');
-              setStatus(idleStatus());
+              toast(err.message || L('Transcription failed','ট্রান্সক্রিপশন ব্যর্থ'), 'err');
+              addBubble('sys', { text: L('Could not hear that clearly. Please say it again or type below.','স্পষ্ট শোনা যায়নি। আবার বলুন বা নিচে টাইপ করুন।') });
+              setStatus(idleStatus()); setTimeout(() => { if (C && C.active && C.handsfree && !C.muted) startVAD(); }, 600);
             }
           });
         }
@@ -744,11 +641,12 @@ async function startVAD() {
 async function ensureMic() {
   if (!C) return false;
   if (C.micOk && C.stream) return true;
-  if (!micSupported()) { toast(L('Microphone recording is not supported here. Use text input.', 'এখানে মাইক রেকর্ডিং সাপোর্ট করে না। টেক্সট ইনপুট ব্যবহার করুন।'), 'info', 5000); return false; }
+  if (!micSupported()) { toast(L('Microphone not supported here. Use text input.','এখানে মাইক সাপোর্ট করে না। টেক্সট ইনপুট ব্যবহার করুন।'), 'info', 5000); return false; }
   try {
     C.stream = await getMic();
     C.micOk = true;
     C.stream.getAudioTracks().forEach(t => { t.enabled = !C.muted; });
+    Aud.unlock();
     return true;
   } catch(e) {
     C.micOk = false;
@@ -759,71 +657,42 @@ async function ensureMic() {
 
 async function startCall() {
   const g = id => $('#' + id);
-  const pr = {
-    level: g('cs-level').value,
-    scenario: g('cs-scen').value,
-    lang: g('cs-lang').value,
-    persona: g('cs-persona').value,
-    hf: g('cs-hf').checked
-  };
+  const pr = { level: g('cs-level').value, scenario: g('cs-scen').value, lang: g('cs-lang').value, persona: g('cs-persona').value, hf: g('cs-hf').checked };
   const sc = SCEN.find(s => s[0] === pr.scenario);
   if (sc && ORDER[pr.level] < ORDER[sc[2]]) {
-    toast(L(`${sc[0]} unlocks at ${sc[2]}. Choose a higher level or another topic.`, `${sc[1]} ${sc[2]} লেভেল থেকে খোলে। উচ্চতর লেভেল বা অন্য বিষয় বেছে নিন।`), 'err');
+    toast(L(`${sc[0]} unlocks at ${sc[2]}.`, `${sc[1]} ${sc[2]} লেভেল থেকে খোলে।`), 'err');
     return;
   }
   LS.set('sir.call', JSON.stringify(pr));
   Aud.unlock();
-  C = {
-    active: true, level: pr.level, scenario: pr.scenario, lang: pr.lang, persona: pr.persona,
-    handsfree: pr.hf, t0: Date.now(), log: [], hist: [], busy: false, aiSpeaking: false,
-    muted: false, micOk: false, rec: null, stream: null, status: 'connecting', timer: null
-  };
+  C = { active: true, level: pr.level, scenario: pr.scenario, lang: pr.lang, persona: pr.persona, handsfree: pr.hf, t0: Date.now(), log: [], hist: [], busy: false, aiSpeaking: false, muted: false, micOk: false, rec: null, stream: null, status: 'connecting', timer: null };
   S.report = null; S.route = 'maya';
   try { tg && tg.enableClosingConfirmation && tg.enableClosingConfirmation(); } catch(e) {}
   render();
   C.timer = setInterval(() => { const t = $('#ctm'); if (t && C) t.textContent = mmss((Date.now() - C.t0) / 1000); }, 1000);
   setStatus('connecting');
-  addBubble('sys', { text: L('Connecting to Coach Maya… the first reply can take up to 30 seconds if the server was asleep.', 'কোচ মায়ার সাথে সংযোগ হচ্ছে… সার্ভার ঘুমিয়ে থাকলে প্রথম উত্তরে ৩০ সেকেন্ড পর্যন্ত লাগতে পারে।') });
+  addBubble('sys', { text: L('Connecting to Coach Maya… the first reply can take up to 30 seconds if the server was asleep.','কোচ মায়ার সাথে সংযোগ হচ্ছে… সার্ভার ঘুমিয়ে থাকলে প্রথম উত্তরে ৩০ সেকেন্ড পর্যন্ত লাগতে পারে।') });
   await ensureMic();
   await callChat('__START__', true);
 }
 
 async function endCall() {
   if (!C) return;
-  const c = C;
-  C = null;
-  c.active = false;
-  clearInterval(c.timer);
-  stopVAD(); stopRec(); Aud.stop();
+  const c = C; C = null; c.active = false;
+  clearInterval(c.timer); stopVAD(); stopRec(); Aud.stop();
   try { c.stream && c.stream.getTracks().forEach(t => t.stop()); } catch(e) {}
   try { tg && tg.disableClosingConfirmation && tg.disableClosingConfirmation(); } catch(e) {}
-
   const userLines = c.log.filter(x => x.role === 'user' && x.text !== '__START__');
   const dur = Math.max(1, Math.round((Date.now() - c.t0) / 60000));
-  if (!userLines.length) {
-    S.report = null;
-    render();
-    toast(L('Call ended. No speech recorded.', 'কল শেষ। কোনো কথা রেকর্ড হয়নি।'), 'info');
-    return;
-  }
-  S.route = 'maya';
-  render();
-  toast(L('Generating your session report…', 'আপনার রিপোর্ট তৈরি হচ্ছে…'), 'info', 4000);
-  let rep = { overall: 75, fluency: 74, grammar: 72, vocab: 76, confidence: 80, xp: 10, mistake_original: '', mistake_corrected: '', mistake_bangla: '', best_line: '', next_step: L('Practice speaking 5 minutes daily.', 'প্রতিদিন ৫ মিনিট কথা বলার অনুশীলন করুন।') };
+  if (!userLines.length) { S.report = null; render(); toast(L('Call ended. No speech recorded.','কল শেষ। কোনো কথা রেকর্ড হয়নি।'), 'info'); return; }
+  S.route = 'maya'; render();
+  toast(L('Generating your session report…','আপনার রিপোর্ট তৈরি হচ্ছে…'), 'info', 4000);
+  let rep = { overall: 75, fluency: 74, grammar: 72, vocab: 76, confidence: 80, xp: 10, mistake_original: '', mistake_corrected: '', mistake_bangla: '', best_line: '', next_step: L('Practice speaking 5 minutes daily.','প্রতিদিন ৫ মিনিট কথা বলার অনুশীলন করুন।') };
   try {
-    rep = Object.assign(rep, await api('/api/ai/report', {
-      body: { transcript: c.log.map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', text: x.text })) },
-      timeout: 60000
-    }));
-  } catch(e) { toast(L('Report used local fallback.', 'রিপোর্ট লোকাল ফলব্যাকে দেখানো হচ্ছে।'), 'info'); }
-  let pitch = null;
-  try {
-    pitch = await api('/api/ai/pitch', { body: { text: userLines.map(x => x.text).join('\n') }, timeout: 30000 });
+    rep = Object.assign(rep, await api('/api/ai/report', { body: { transcript: c.log.map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', text: x.text })) }, timeout: 60000 }));
   } catch(e) {}
-  rep.pitch = pitch;
-  rep.topic = c.scenario;
-  rep.minutes = dur;
-
+  try { rep.pitch = await api('/api/ai/pitch', { body: { text: userLines.map(x => x.text).join('\n') }, timeout: 30000 }); } catch(e) {}
+  rep.topic = c.scenario; rep.minutes = dur;
   try {
     const ev = await api('/api/events', { body: { event: 'speaking_session', minutes: dur }, timeout: 30000 });
     rep.xp = ev.xp_earned ?? rep.xp;
@@ -832,21 +701,19 @@ async function endCall() {
     d.minutes = (+d.minutes || 0) + dur;
     d.today_minutes = (+d.today_minutes || 0) + dur;
   } catch(e) {}
-
   S.report = rep;
   refreshStats();
   render();
 }
 
-/* ================= ACADEMY (LEARN) ================= */
+/* ================= ACADEMY ================= */
 views.academy = {
   html() { return `<div class="card" id="courses">${spin()}</div>`; },
   async mount() {
     const box = $('#courses');
     try {
       const j = await api('/api/courses', { timeout: 45000 });
-      const courses = j.courses || [];
-      box.innerHTML = courses.map(c => `<div class="li" data-act="openCourse" data-id="${esc(c.id)}" data-title="${esc(c.title)}" data-level="${esc(c.level)}" data-desc="${esc(c.description)}"><div class="ic">${esc(c.level)}</div><div class="t"><b>${esc(c.title)}</b><small>${esc(c.description)}</small></div><span>›</span></div>`).join('') || empty(L('No courses','কোর্স নেই'));
+      box.innerHTML = (j.courses || []).map(c => `<div class="li" data-act="openCourse" data-id="${esc(c.id)}" data-title="${esc(c.title)}" data-level="${esc(c.level)}"><div class="ic">${esc(c.level)}</div><div class="t"><b>${esc(c.title)}</b><small>${esc(c.description)}</small></div><span>›</span></div>`).join('');
     } catch(e) { box.innerHTML = errBox(e, 'retryAcademy'); }
   }
 };
@@ -854,13 +721,11 @@ views.academy = {
 /* ================= DOCUMENTS ================= */
 views.docs = {
   html() {
-    return `<div class="card">
-      <h1>${L('Document assistant','ডকুমেন্ট অ্যাসিস্ট্যান্ট')}</h1>
-      <p class="mu">${L('Upload a selectable-text PDF, TXT, MD, CSV or image (if vision is configured) and Coach Maya will explain it.','লেখা আছে এমন PDF, TXT, MD, CSV বা ছবি দিন, কোচ মায়া বুঝিয়ে দেবে।')}</p>
+    return `<div class="card"><h1>${L('Document assistant','ডকুমেন্ট অ্যাসিস্ট্যান্ট')}</h1>
+      <p class="mu">${L('Upload PDF/text/image and Coach Maya will explain it.','PDF/টেক্সট/ছবি দিন, কোচ মায়া বুঝিয়ে দেবে।')}</p>
       <input id="docfile" type="file" accept=".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" style="margin:10px 0">
-      <button class="btn primary block" data-act="analyseDoc">${L('Analyse document','ডকুমেন্ট বিশ্লেষণ')}</button>
-      <div id="docres" class="md" style="margin-top:12px"></div>
-    </div>`;
+      <button class="btn primary block" data-act="analyseDoc">${L('Analyse document','বিশ্লেষণ করুন')}</button>
+      <div id="docres" class="md" style="margin-top:12px"></div></div>`;
   }
 };
 
@@ -870,59 +735,25 @@ views.lab = {
     const ps = S.placementState;
     let plHTML = '';
     if (ps && ps.questions) {
-      plHTML = `<div class="stack">${ps.questions.map((q, i) => `<div class="card"><b>${i + 1}. ${esc(q.question)}</b>${q.options.map((o, j) => `<button class="opt" data-act="placePick" data-q="${i}" data-v="${j}">${esc(o)}</button>`).join('')}</div>`).join('')}<button class="btn primary block" data-act="placeSubmit">${L('Submit placement test','লেভেল টেস্ট জমা দিন')}</button></div>`;
+      plHTML = `<div class="stack">${ps.questions.map((q, i) => `<div class="card"><b>${i + 1}. ${esc(q.question)}</b>${q.options.map((o, j) => `<button class="opt ${ps.answers && ps.answers[i] === j ? 'on' : ''}" data-act="placePick" data-q="${i}" data-v="${j}">${esc(o)}</button>`).join('')}</div>`).join('')}<button class="btn primary block" data-act="placeSubmit">${L('Submit placement','জমা দিন')}</button></div>`;
     }
-    return `
-    <div class="card">
-      <h3>${L('CEFR Placement test','CEFR প্লেসমেন্ট টেস্ট')}</h3>
-      <p class="mu">${L('12 AI questions to estimate your level. Not an official certificate.','লেভেল বোঝার জন্য ১২টি প্রশ্ন। অফিসিয়াল সার্টিফিকেট নয়।')}</p>
-      ${!ps ? `<button class="btn primary" data-act="startPlacement">${L('Start placement test','টেস্ট শুরু করুন')}</button>` : plHTML}
-      <div id="placeRes" class="note"></div>
-    </div>
-    <div class="card">
-      <h3>${L('AI Teaching Modes','এআই টিচিং মোড')}</h3>
-      <select id="aimode">
-        <option value="conversation">${L('English Partner','ইংরেজি সঙ্গী')}</option>
-        <option value="writing">${L('Writing Coach','রাইটিং কোচ')}</option>
-        <option value="translation">${L('Translation Coach','অনুবাদ কোচ')}</option>
-        <option value="grammar">${L('Grammar Tutor','গ্রামার টিউটর')}</option>
-        <option value="interview">${L('Interview Simulator','ইন্টারভিউ সিমুলেটর')}</option>
-        <option value="ielts">${L('IELTS Speaking','IELTS স্পিকিং')}</option>
-        <option value="business">${L('Business English','ব্যবসায়িক ইংরেজি')}</option>
-        <option value="explain">${L('Explain a topic','বিষয় বুঝিয়ে দিন')}</option>
-      </select>
-      <textarea id="aimodeText" placeholder="${L('Write your question or text here…','এখানে আপনার প্রশ্ন বা লেখা দিন…')}"></textarea>
-      <button class="btn primary block" data-act="runAiMode">${L('Ask Coach Maya','কোচ মায়াকে জিজ্ঞেস করুন')}</button>
-      <div id="aimodeRes" class="md" style="margin-top:10px"></div>
-    </div>
-    <div class="card">
-      <h3>${L('8-Week Roadmap','৮ সপ্তাহের রোডম্যাপ')}</h3>
-      <button class="btn" data-act="makeRoadmap">${L('Build my roadmap','রোডম্যাপ তৈরি করুন')}</button>
-      <div id="roadmapRes" class="md" style="margin-top:10px"></div>
-    </div>
-    <div class="card">
-      <h3>${L('Memory Teacher','মেমরি টিচার')}</h3>
-      <input id="memInput" placeholder="${L('e.g. Explain grammar in simple Bengali','যেমন: গ্রামার সহজ বাংলায় বুঝিয়ে দিন')}">
-      <button class="btn" style="margin-top:8px" data-act="saveMemory">${L('Save preference','পছন্দ সেভ করুন')}</button>
-      <div id="memList" class="stack" style="margin-top:10px">${spin()}</div>
-    </div>
-    <div class="card">
-      <h3>${L('Writing / Speaking Assessment','রাইটিং / স্পিকিং মূল্যায়ন')}</h3>
-      <select id="assessKind"><option value="writing">${L('Writing','রাইটিং')}</option><option value="speaking transcript">${L('Speaking transcript','স্পিকিং ট্রান্সক্রিপ্ট')}</option><option value="reading summary">${L('Reading summary','রিডিং সামারি')}</option></select>
-      <textarea id="assessText" placeholder="${L('Paste your response here…','আপনার লেখা এখানে দিন…')}"></textarea>
-      <button class="btn primary block" data-act="assessResponse">${L('Assess my response','মূল্যায়ন করুন')}</button>
-      <div id="assessRes" class="md" style="margin-top:10px"></div>
-    </div>`;
+    return `<div class="card"><h3>${L('CEFR Placement test','CEFR প্লেসমেন্ট টেস্ট')}</h3><p class="mu">${L('12 AI questions to estimate your level.','লেভেল বোঝার ১২টি প্রশ্ন।')}</p>${!ps ? `<button class="btn primary" data-act="startPlacement">${L('Start placement test','টেস্ট শুরু করুন')}</button>` : plHTML}</div>
+    <div class="card"><h3>${L('AI Teaching Modes','এআই মোড')}</h3>
+      <select id="aimode"><option value="conversation">${L('English Partner','ইংরেজি সঙ্গী')}</option><option value="writing">${L('Writing Coach','রাইটিং কোচ')}</option><option value="translation">${L('Translation Coach','অনুবাদ কোচ')}</option><option value="grammar">${L('Grammar Tutor','গ্রামার টিউটর')}</option><option value="interview">${L('Interview Simulator','ইন্টারভিউ')}</option><option value="ielts">IELTS</option><option value="business">${L('Business English','ব্যবসায়িক ইংরেজি')}</option><option value="explain">${L('Explain topic','বিষয় বুঝিয়ে দিন')}</option></select>
+      <textarea id="aimodeText" placeholder="${L('Write your question…','প্রশ্ন লিখুন…')}"></textarea>
+      <button class="btn primary block" data-act="runAiMode">${L('Ask Coach Maya','জিজ্ঞেস করুন')}</button>
+      <div id="aimodeRes" class="md" style="margin-top:10px"></div></div>
+    <div class="card"><h3>${L('8-Week Roadmap','৮ সপ্তাহের রোডম্যাপ')}</h3><button class="btn" data-act="makeRoadmap">${L('Build roadmap','রোডম্যাপ তৈরি করুন')}</button><div id="roadmapRes" class="md" style="margin-top:10px"></div></div>
+    <div class="card"><h3>${L('Memory Teacher','মেমরি টিচার')}</h3><input id="memInput" placeholder="${L('e.g. Explain grammar in Bengali','যেমন: গ্রামার বাংলায় বুঝিয়ে দিন')}"><button class="btn" style="margin-top:8px" data-act="saveMemory">${L('Save preference','সেভ করুন')}</button><div id="memList" class="stack" style="margin-top:10px">${spin()}</div></div>
+    <div class="card"><h3>${L('Writing / Speaking Assessment','রাইটিং / স্পিকিং মূল্যায়ন')}</h3><select id="assessKind"><option value="writing">${L('Writing','রাইটিং')}</option><option value="speaking transcript">${L('Speaking transcript','স্পিকিং')}</option><option value="reading summary">${L('Reading summary','রিডিং')}</option></select><textarea id="assessText" placeholder="${L('Paste response here…','এখানে লিখুন…')}"></textarea><button class="btn primary block" data-act="assessResponse">${L('Assess','মূল্যায়ন')}</button><div id="assessRes" class="md" style="margin-top:10px"></div></div>`;
   },
   async mount() {
     try {
       const j = await api('/api/memory', { timeout: 45000 });
       const box = $('#memList'); if (!box) return;
       const ms = j.memories || [];
-      box.innerHTML = ms.length
-        ? ms.map(m => `<div class="li static"><div class="t">${esc(m.content)}</div><button class="btn sm danger" data-act="delMemory" data-id="${esc(m.id)}">✕</button></div>`).join('')
-        : `<p class="mu sm">${L('No saved memories yet.','এখনো কোনো মেমরি নেই।')}</p>`;
-    } catch(e) { const box = $('#memList'); if (box) box.innerHTML = errBox(e); }
+      box.innerHTML = ms.length ? ms.map(m => `<div class="li static"><div class="t">${esc(m.content)}</div><button class="btn sm danger" data-act="delMemory" data-id="${esc(m.id)}">✕</button></div>`).join('') : `<p class="mu sm">${L('No saved memories yet.','এখনো মেমরি নেই।')}</p>`;
+    } catch(e) {}
   }
 };
 
@@ -930,19 +761,21 @@ views.lab = {
 views.grammar = {
   html() {
     const g = S.lastGrammar;
-    return `<div class="card">
-      <h1>${L('Grammar fix','গ্রামার ফিক্স')}</h1>
-      <p class="mu">${L('Write an English sentence. Coach Maya corrects it and explains in Bengali.','একটি ইংরেজি বাক্য লিখুন। কোচ মায়া ঠিক করে বাংলায় বুঝিয়ে দেবে।')}</p>
+    return `<div class="card"><h1>${L('Grammar fix','গ্রামার ফিক্স')}</h1>
+      <p class="mu">${L('Write an English sentence. Coach Maya corrects it and explains in Bengali.','ইংরেজি বাক্য লিখুন। কোচ মায়া ঠিক করে বাংলায় বুঝিয়ে দেবে।')}</p>
       <textarea id="gtext" rows="3" placeholder="${L('Example: She do not like tea.','উদাহরণ: She do not like tea.')}"></textarea>
-      <button class="btn primary block" style="margin-top:8px" data-act="checkGrammar">${L('Check grammar','গ্রামার চেক করুন')}</button>
+      <div class="row" style="margin-top:8px"><button class="btn primary grow" data-act="checkGrammar">${L('Check grammar','গ্রামার চেক')}</button><button class="btn sm" data-act="tryGrammarExample">${L('Try example','উদাহরণ')}</button></div>
     </div>
     ${g ? `<div class="card glow">
-      <div class="res-sec good"><div class="k">${L('Correct','সঠিক')}</div><b>${esc(g.correct)}</b></div>
-      <div class="res-sec"><div class="k">${L('Natural','স্বাভাবিক')}</div>${esc(g.natural)}</div>
-      <div class="res-sec"><div class="k">${L('Professional','প্রফেশনাল')}</div>${esc(g.professional)}</div>
-      <div class="res-sec warn"><div class="k">${L('Rule','নিয়ম')}</div>${esc(g.rule || '')}<div class="mu">${esc(g.bangla || '')}</div></div>
-      ${g.map ? `<p class="mu"><b>${esc(g.map)}</b></p>` : ''}
-      <div class="row" style="margin-top:10px">
+      <div class="res-sec warn"><div class="k">${L('Original','আসল বাক্য')}</div><del class="del-line">${esc(g.original || '')}</del></div>
+      <div class="res-sec good"><div class="k">${L('Correct','সঠিক বাক্য')}</div><ins class="ins-line">${esc(g.correct || '')}</ins></div>
+      ${g.natural ? `<div class="res-sec"><div class="k">${L('Natural','স্বাভাবিক')}</div>${esc(g.natural)}</div>` : ''}
+      ${g.professional ? `<div class="res-sec"><div class="k">${L('Professional','প্রফেশনাল')}</div>${esc(g.professional)}</div>` : ''}
+      ${g.rule ? `<div class="res-sec warn"><div class="k">${L('Rule','নিয়ম')}</div>${esc(g.rule)}</div>` : ''}
+      ${g.bangla ? `<div class="rev-box"><div class="bn">🇧🇩 ${esc(g.bangla)}</div></div>` : ''}
+      ${g.map ? `<p class="mu sm"><b>${L('Changes','পরিবর্তন')}:</b> ${esc(g.map)}</p>` : ''}
+      ${g.pronunciation ? `<p class="mu sm"><b>${L('Pronunciation','উচ্চারণ')}:</b> ${esc(g.pronunciation)}</p>` : ''}
+      <div class="row" style="margin-top:10px;flex-wrap:wrap">
         <button class="btn sm" data-act="say" data-text="${esc(g.correct || '')}">${ICON.vol} ${L('Hear','শুনুন')}</button>
         <button class="btn sm primary" data-act="saveGrammarMistake">${L('Save mistake','ভুল সেভ করুন')}</button>
       </div>
@@ -959,26 +792,13 @@ views.vocab = {
       const j = await api('/api/reviews', { timeout: 45000 });
       const cards = j.cards || [];
       const cur = cards[0];
-      box.innerHTML = `
-        <div class="row" style="justify-content:space-between"><h1>${L('Vocabulary','শব্দভান্ডার')}</h1><span class="chip">${cards.length} ${L('due','বাকি')}</span></div>
-        ${cur ? `
-          <div class="card fc" id="fcBox" data-act="flipCard">
-            <div id="fcFront">${esc(cur.front)}</div>
-            <div id="fcBack" class="ans" hidden>${esc(cur.back)}</div>
-          </div>
-          <div class="row" style="margin:8px 0">
-            <button class="btn sm" data-act="listenCard" data-text="${esc(cur.front)}">${ICON.vol} ${L('Listen','শুনুন')}</button>
-            <button class="btn sm" data-act="flipCard">${L('Flip','উল্টান')}</button>
-          </div>
-          <div class="rate">
-            <button class="btn danger" data-act="rateCard" data-id="${esc(cur.id)}" data-r="again">${L('Again','আবার')}</button>
-            <button class="btn" data-act="rateCard" data-id="${esc(cur.id)}" data-r="hard">${L('Hard','কঠিন')}</button>
-            <button class="btn" data-act="rateCard" data-id="${esc(cur.id)}" data-r="good">${L('Good','ভালো')}</button>
-            <button class="btn primary" data-act="rateCard" data-id="${esc(cur.id)}" data-r="easy">${L('Easy','সহজ')}</button>
-          </div>
-        ` : `<p class="mu">${L('No cards due right now. Add a personal card below.','এখন কোনো কার্ড বাকি নেই। নিচে নতুন কার্ড যোগ করুন।')}</p>`}
+      box.innerHTML = `<div class="row" style="justify-content:space-between"><h1>${L('Vocabulary','শব্দভান্ডার')}</h1><span class="chip">${cards.length} ${L('due','বাকি')}</span></div>
+        ${cur ? `<div class="card fc" data-act="flipCard"><div id="fcFront">${esc(cur.front)}</div><div id="fcBack" class="ans" hidden>${esc(cur.back)}</div></div>
+        <div class="row" style="margin:8px 0"><button class="btn sm" data-act="listenCard" data-text="${esc(cur.front)}">${ICON.vol} ${L('Listen','শুনুন')}</button><button class="btn sm" data-act="flipCard">${L('Flip','উল্টান')}</button></div>
+        <div class="rate"><button class="btn danger" data-act="rateCard" data-id="${esc(cur.id)}" data-r="again">${L('Again','আবার')}</button><button class="btn" data-act="rateCard" data-id="${esc(cur.id)}" data-r="hard">${L('Hard','কঠিন')}</button><button class="btn" data-act="rateCard" data-id="${esc(cur.id)}" data-r="good">${L('Good','ভালো')}</button><button class="btn primary" data-act="rateCard" data-id="${esc(cur.id)}" data-r="easy">${L('Easy','সহজ')}</button></div>`
+        : `<p class="mu">${L('No cards due right now. Add a personal card below.','এখন কোনো কার্ড বাকি নেই। নিচে নতুন কার্ড যোগ করুন।')}</p>`}
         <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-          <label class="lb">${L('Add personal card','নতুন কার্ড যোগ করুন')}</label>
+          <label class="lb">${L('Add personal card','নতুন কার্ড')}</label>
           <input id="newFront" placeholder="${L('Word or question','শব্দ বা প্রশ্ন')}">
           <input id="newBack" placeholder="${L('Meaning or answer','অর্থ বা উত্তর')}" style="margin-top:6px">
           <button class="btn primary block" style="margin-top:8px" data-act="addCard">${L('Add card','কার্ড যোগ করুন')}</button>
@@ -997,12 +817,9 @@ views.mistakes = {
       const ms = j.mistakes || [];
       box.innerHTML = ms.length ? ms.map(m => `<div class="card">
         <div class="res-sec good"><div class="k">${L('Correct','সঠিক')}</div><b>${esc(m.corrected)}</b></div>
-        <div class="res-sec warn"><div class="k">${L('Original','আসল')}</div><del>${esc(m.original)}</del></div>
-        ${m.bangla ? `<p class="mu">${esc(m.bangla)}</p>` : ''}
-        <div class="row" style="margin-top:8px">
-          <button class="btn sm" data-act="say" data-text="${esc(m.corrected || '')}">${ICON.vol}</button>
-          <button class="btn sm danger" data-act="delMistake" data-id="${esc(m.id)}">${L('Delete','মুছুন')}</button>
-        </div>
+        <div class="res-sec warn"><div class="k">${L('Original','আসল')}</div><del class="del-line">${esc(m.original)}</del></div>
+        ${m.bangla ? `<div class="rev-box"><div class="bn">🇧🇩 ${esc(m.bangla)}</div></div>` : ''}
+        <div class="row" style="margin-top:8px"><button class="btn sm" data-act="say" data-text="${esc(m.corrected || '')}">${ICON.vol}</button><button class="btn sm danger" data-act="delMistake" data-id="${esc(m.id)}">${L('Delete','মুছুন')}</button></div>
       </div>`).join('') : empty(L('No saved mistakes','কোনো ভুল সেভ নেই'));
     } catch(e) { box.innerHTML = errBox(e, 'retryMistakes'); }
   }
@@ -1014,25 +831,44 @@ views.quiz = {
     const qs = S.quizState;
     let body = '';
     if (qs && qs.questions) {
-      body = `<div class="card"><h3>${L('Quiz','কুইজ')} · ${esc(qs.kind)}</h3>
-        ${qs.passage ? `<div class="card flat">${esc(qs.passage)}</div>` : ''}
-        ${qs.listening_script ? `<button class="btn sm" data-act="say" data-text="${esc(qs.listening_script)}">${ICON.vol} ${L('Play listening passage','শোনার অংশ চালান')}</button>` : ''}
-        ${qs.questions.map((q, i) => `<div class="card"><b>${i + 1}. ${esc(q.question)}</b>${q.options.map((o, j) => `<button class="opt ${qs.answers && qs.answers[i] === j ? 'on' : ''}" data-act="quizPick" data-q="${i}" data-v="${j}">${esc(o)}</button>`).join('')}</div>`).join('')}
-        <button class="btn primary block" data-act="submitQuiz">${L('Submit quiz','কুইজ জমা দিন')}</button></div>`;
+      const res = qs.result;
+      body += `<div class="card"><div class="row" style="justify-content:space-between"><h3>${L('Quiz','কুইজ')} · ${esc(qs.kind)}</h3>${res ? `<span class="chip ok">${res.correct}/${res.total} · ${res.score}%</span>` : ''}</div>`;
+      if (qs.passage) body += `<div class="card flat" style="margin:8px 0">${esc(qs.passage)}</div>`;
+      if (qs.listening_script) body += `<button class="btn sm" data-act="say" data-text="${esc(qs.listening_script)}">${ICON.vol} ${L('Play listening passage','শোনার অংশ')}</button>`;
+      qs.questions.forEach((q, i) => {
+        const userAns = qs.answers ? qs.answers[i] : undefined;
+        const rev = res && res.review ? res.review[i] : null;
+        const correctAns = rev ? rev.answer_index : null;
+        body += `<div class="card" style="margin-top:10px"><b>${i + 1}. ${esc(q.question)}</b>`;
+        q.options.forEach((o, j) => {
+          let cls = 'opt';
+          let mark = '';
+          if (res) {
+            if (j === correctAns) { cls += ' right'; mark = '✓ ' + L('Correct','সঠিক'); }
+            else if (j === userAns) { cls += ' wrong'; mark = '✗ ' + L('Your answer','আপনার উত্তর'); }
+          } else if (userAns === j) cls += ' on';
+          body += `<button class="${cls}" ${res ? 'disabled' : ''} data-act="quizPick" data-q="${i}" data-v="${j}"><span>${esc(o)}</span><span class="mk">${mark}</span></button>`;
+        });
+        if (res && rev) {
+          body += `<div class="rev-box"><b>${L('Correct answer','সঠিক উত্তর')}:</b> ${esc(q.options[correctAns] || '')}`;
+          if (rev.explanation) body += `<div style="margin-top:4px">${esc(rev.explanation)}</div>`;
+          if (rev.bangla) body += `<div class="bn">🇧🇩 ${esc(rev.bangla)}</div>`;
+          body += `</div>`;
+        }
+        body += `</div>`;
+      });
+      body += res
+        ? `<div class="card glow" id="quizResultCard"><h3>${L('Result','ফলাফল')}</h3><p><b>${res.score}%</b> · ${res.correct}/${res.total} · +${res.xp_earned} XP</p><button class="btn primary block" data-act="newQuiz">${L('Try another quiz','আরেকটি কুইজ')}</button></div>`
+        : `<button class="btn primary block" data-act="submitQuiz">${L('Submit quiz','কুইজ জমা দিন')}</button>`;
+      body += `</div>`;
     }
-    if (qs && qs.result) {
-      body += `<div class="card glow"><h3>${L('Result','ফলাফল')}</h3><p><b>${qs.result.score}%</b> · ${qs.result.correct}/${qs.result.total} · +${qs.result.xp_earned} XP</p></div>`;
-    }
-    return `<div class="card">
-      <h1>${L('Quizzes & exams','কুইজ ও পরীক্ষা')}</h1>
+    return `<div class="card"><h1>${L('Quizzes & exams','কুইজ ও পরীক্ষা')}</h1>
       <label class="lb">${L('Level','লেভেল')}</label>
       <select id="qlv">${LEVELS.map(l => `<option ${l === level() ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lb">${L('Format','ফরম্যাট')}</label>
-      <select id="qkind"><option value="mcq">${L('Grammar & vocabulary MCQ','গ্রামার ও ভোকাব MCQ')}</option><option value="reading">${L('Reading comprehension','রিডিং কম্প্রিহেনশন')}</option><option value="listening">${L('Listening comprehension','লিসেনিং কম্প্রিহেনশন')}</option></select>
-      <label class="lb">${L('Topic','বিষয়')}</label>
-      <input id="qtopic" value="Grammar and vocabulary">
-      <button class="btn primary block" style="margin-top:8px" data-act="genQuiz">${L('Generate quiz','কুইজ তৈরি করুন')}</button>
-    </div>` + body;
+      <select id="qkind"><option value="mcq">${L('Grammar & vocabulary MCQ','গ্রামার ও ভোকাব MCQ')}</option><option value="reading">${L('Reading comprehension','রিডিং')}</option><option value="listening">${L('Listening comprehension','লিসেনিং')}</option></select>
+      <label class="lb">${L('Topic','বিষয়')}</label><input id="qtopic" value="Grammar and vocabulary">
+      <button class="btn primary block" style="margin-top:8px" data-act="genQuiz">${L('Generate quiz','কুইজ তৈরি করুন')}</button></div>` + body;
   }
 };
 
@@ -1040,61 +876,37 @@ views.quiz = {
 views.pitch = {
   html() {
     const p = S.pitchState || { rec: false, sec: 60, text: '', res: null };
-    return `<div class="card">
-      <h1>${L('60-second pitch','৬০ সেকেন্ড পিচ')}</h1>
-      <p class="mu">${L('Record or type a short English pitch and get clarity/confidence feedback.','ছোট ইংরেজি পিচ রেকর্ড বা লিখুন এবং ফিডব্যাক নিন।')}</p>
+    return `<div class="card"><h1>${L('60-second pitch','৬০ সেকেন্ড পিচ')}</h1>
+      <p class="mu">${L('Record or type a short English pitch and get clarity/confidence feedback.','ছোট পিচ রেকর্ড বা লিখুন এবং ফিডব্যাক নিন।')}</p>
       <div class="timer" style="text-align:center;font-size:2rem;font-weight:700" id="pTimer">${p.sec}s</div>
-      <div class="row" style="justify-content:center">
-        <button class="btn primary" data-act="pitchRec">${p.rec ? L('Stop','থামুন') : L('Start recording','রেকর্ডিং শুরু')}</button>
-      </div>
+      <div class="row" style="justify-content:center"><button class="btn primary" data-act="pitchRec">${p.rec ? L('Stop','থামুন') : L('Start recording','রেকর্ডিং শুরু')}</button></div>
       <textarea id="pText" rows="5" style="margin-top:10px" placeholder="${L('Your pitch text…','আপনার পিচের লেখা…')}">${esc(p.text || '')}</textarea>
-      <button class="btn block" style="margin-top:8px" data-act="analysePitch">${L('Analyse pitch','পিচ বিশ্লেষণ')}</button>
-    </div>
-    ${p.res ? `<div class="card glow">
-      <div class="score-row">
-        <div class="stat"><span class="k">${L('Clarity','স্পষ্টতা')}</span><b class="v">${p.res.clarity}</b></div>
-        <div class="stat"><span class="k">${L('Confidence','আত্মবিশ্বাস')}</span><b class="v">${p.res.confidence}</b></div>
-      </div>
-      <p class="mu">${esc(p.res.pace || '')}</p>
-      <p>${esc(p.res.tip || '')}</p>
-    </div>` : ''}`;
+      <button class="btn block" style="margin-top:8px" data-act="analysePitch">${L('Analyse pitch','পিচ বিশ্লেষণ')}</button></div>
+    ${p.res ? `<div class="card glow"><div class="score-row"><div class="stat"><span class="k">${L('Clarity','স্পষ্টতা')}</span><b class="v">${p.res.clarity}</b></div><div class="stat"><span class="k">${L('Confidence','আত্মবিশ্বাস')}</span><b class="v">${p.res.confidence}</b></div></div><p class="mu">${esc(p.res.pace || '')}</p><p>${esc(p.res.tip || '')}</p></div>` : ''}`;
   }
 };
 
-/* ================= PROGRESS ================= */
+/* ================= PROGRESS / LEADERS / PROFILE ================= */
 views.progress = {
   html() { return `<div class="card" id="progBox">${spin()}</div>`; },
   async mount() {
     const box = $('#progBox');
     try {
-      const [pr, bd] = await Promise.all([
-        api('/api/progress', { timeout: 45000 }),
-        api('/api/badges', { timeout: 45000 })
-      ]);
-      const weekly = pr.weekly || [];
-      const max = Math.max(1, ...weekly.map(x => x.minutes || 0));
+      const [pr, bd] = await Promise.all([api('/api/progress', { timeout: 45000 }), api('/api/badges', { timeout: 45000 })]);
+      const weekly = pr.weekly || [], max = Math.max(1, ...weekly.map(x => x.minutes || 0));
       const days = [];
       for (let i = 6; i >= 0; i--) {
-        const d = new Date(Date.now() - i * 864e5);
-        const key = utcDay(d);
-        const row = weekly.find(x => x.day === key);
+        const d = new Date(Date.now() - i * 864e5), key = utcDay(d), row = weekly.find(x => x.day === key);
         days.push({ label: d.toLocaleDateString(undefined, { weekday: 'short' }), m: row ? Math.round(row.minutes) : 0 });
       }
-      const badges = bd.badges || [];
-      const attempts = pr.attempts || [];
-      box.innerHTML = `
-        <div class="grid2">
-          <div class="stat"><span class="k">${L('Total XP','মোট XP')}</span><b class="v">${pr.earned_xp || 0}</b></div>
-          <div class="stat"><span class="k">${L('Minutes','মিনিট')}</span><b class="v">${Math.round(pr.total_minutes || 0)}</b></div>
-        </div>
-        <div class="card"><h3>${L('Weekly minutes','সাপ্তাহিক মিনিট')}</h3><div class="chart">${days.map(x => `<div><i style="height:${Math.max(4, Math.round(x.m / max * 100))}%"></i><span>${x.label}</span></div>`).join('')}</div></div>
-        <div class="card"><h3>${L('Badges','ব্যাজ')}</h3><div class="grid3">${badges.length ? badges.map(b => `<div class="badge"><span class="e">🏅</span>${esc(b.badge_key.replace(/_/g, ' '))}</div>`).join('') : `<p class="mu">${L('Keep practising to earn badges.','ব্যাজ পেতে অনুশীলন চালিয়ে যান।')}</p>`}</div></div>
-        <div class="card"><h3>${L('Recent assessments','সাম্প্রতিক মূল্যায়ন')}</h3>${attempts.length ? attempts.map(a => `<div class="meter"><span>${esc(a.kind)}</span><div class="bar"><i style="width:${Math.min(100, a.score)}%"></i></div><b>${Math.round(a.score)}%</b></div>`).join('') : `<p class="mu">${L('No assessments yet.','এখনো কোনো মূল্যায়ন নেই।')}</p>`}</div>`;
+      const badges = bd.badges || [], attempts = pr.attempts || [];
+      box.innerHTML = `<div class="grid2"><div class="stat"><span class="k">${L('Total XP','মোট XP')}</span><b class="v">${pr.earned_xp || 0}</b></div><div class="stat"><span class="k">${L('Minutes','মিনিট')}</span><b class="v">${Math.round(pr.total_minutes || 0)}</b></div></div>
+      <div class="card"><h3>${L('Weekly minutes','সাপ্তাহিক মিনিট')}</h3><div class="chart">${days.map(x => `<div><i style="height:${Math.max(4, Math.round(x.m / max * 100))}%"></i><span>${x.label}</span></div>`).join('')}</div></div>
+      <div class="card"><h3>${L('Badges','ব্যাজ')}</h3><div class="grid3">${badges.length ? badges.map(b => `<div class="badge"><span class="e">🏅</span>${esc(b.badge_key.replace(/_/g, ' '))}</div>`).join('') : `<p class="mu">${L('Keep practising to earn badges.','ব্যাজ পেতে অনুশীলন চালিয়ে যান।')}</p>`}</div></div>
+      <div class="card"><h3>${L('Recent assessments','সাম্প্রতিক মূল্যায়ন')}</h3>${attempts.length ? attempts.map(a => `<div class="meter"><span>${esc(a.kind)}</span><div class="bar"><i style="width:${Math.min(100, a.score)}%"></i></div><b>${Math.round(a.score)}%</b></div>`).join('') : `<p class="mu">${L('No assessments yet.','এখনো মূল্যায়ন নেই।')}</p>`}</div>`;
     } catch(e) { box.innerHTML = errBox(e, 'retryProgress'); }
   }
 };
-
-/* ================= LEADERBOARD ================= */
 views.leaders = {
   html() { return `<div class="card" id="lbBox">${spin()}</div>`; },
   async mount() {
@@ -1102,362 +914,98 @@ views.leaders = {
     try {
       const j = await api('/api/leaderboard', { timeout: 45000 });
       const rows = j.leaderboard || [];
-      box.innerHTML = rows.length
-        ? rows.map((r, i) => `<div class="rank"><div class="n">${i + 1}</div><div class="grow"><b>${esc(r.display)}</b><div class="mu sm">${esc(r.user_id)}</div></div><b>${esc(r.xp)} XP</b></div>`).join('')
-        : empty(L('No rankings yet','এখনো কোনো র‍্যাংকিং নেই'), L('Practice to earn XP.','অনুশীলন করে XP অর্জন করুন।'));
+      box.innerHTML = rows.length ? rows.map((r, i) => `<div class="rank"><div class="n">${i + 1}</div><div class="grow"><b>${esc(r.display)}</b><div class="mu sm">${esc(r.user_id)}</div></div><b>${esc(r.xp)} XP</b></div>`).join('') : empty(L('No rankings yet','র‍্যাংকিং নেই'));
     } catch(e) { box.innerHTML = errBox(e, 'retryLeaders'); }
   }
 };
-
-/* ================= PROFILE ================= */
 views.profile = {
   html() {
     const p = P();
-    return `<div class="card">
-      <h1>${L('Profile & settings','প্রোফাইল ও সেটিংস')}</h1>
-      <label class="lb">${L('Name','নাম')}</label>
-      <input id="pfName" value="${esc(p.name || '')}" maxlength="60">
-      <label class="lb">${L('CEFR level','CEFR লেভেল')}</label>
-      <select id="pfLevel">${LEVELS.map(l => `<option ${l === level() ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <label class="lb">${L('Daily goal','দৈনিক লক্ষ্য')}</label>
-      <select id="pfDaily">${[5,10,20].map(m => `<option value="${m}" ${dailyGoal() === m ? 'selected' : ''}>${m} ${L('min','মিনিট')}</option>`).join('')}</select>
-      <label class="lb">${L('Learning goal','শেখার লক্ষ্য')}</label>
-      <select id="pfGoal">${['General English','IELTS','Study abroad','Career communication','Everyday conversation'].map(g => `<option ${p.goal === g ? 'selected' : ''}>${g}</option>`).join('')}</select>
-      <label class="lb">${L('Voice speed','ভয়েসের গতি')}</label>
-      <select id="pfVoice"><option value="slow" ${p.voice_speed === 'slow' ? 'selected' : ''}>${L('Slow','ধীর')}</option><option value="normal" ${p.voice_speed !== 'slow' && p.voice_speed !== 'fast' ? 'selected' : ''}>${L('Normal','স্বাভাবিক')}</option><option value="fast" ${p.voice_speed === 'fast' ? 'selected' : ''}>${L('Fast','দ্রুত')}</option></select>
-      <button class="btn primary block" style="margin-top:12px" data-act="saveProfile">${L('Save profile','প্রোফাইল সেভ করুন')}</button>
-    </div>
-    <div class="card"><h3>${L('Membership','সদস্যপদ')}</h3><p>${L('Current plan: Free','বর্তমান প্ল্যান: ফ্রি')}</p></div>
-    <div class="card"><h3>${L('Admin check','অ্যাডমিন চেক')}</h3><input id="admToken" type="password" placeholder="${L('Admin token','অ্যাডমিন টোকেন')}"><button class="btn sm" style="margin-top:6px" data-act="adminCheck">${L('Verify','যাচাই')}</button><div id="admRes" class="note"></div></div>`;
+    return `<div class="card"><h1>${L('Profile & settings','প্রোফাইল ও সেটিংস')}</h1>
+      <label class="lb">${L('Name','নাম')}</label><input id="pfName" value="${esc(p.name || '')}" maxlength="60">
+      <label class="lb">${L('CEFR level','লেভেল')}</label><select id="pfLevel">${LEVELS.map(l => `<option ${l === level() ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="lb">${L('Daily goal','দৈনিক লক্ষ্য')}</label><select id="pfDaily">${[5,10,20].map(m => `<option value="${m}" ${dailyGoal() === m ? 'selected' : ''}>${m} ${L('min','মিনিট')}</option>`).join('')}</select>
+      <label class="lb">${L('Learning goal','শেখার লক্ষ্য')}</label><select id="pfGoal">${['General English','IELTS','Study abroad','Career communication','Everyday conversation'].map(g => `<option ${p.goal === g ? 'selected' : ''}>${g}</option>`).join('')}</select>
+      <label class="lb">${L('Voice speed','ভয়েসের গতি')}</label><select id="pfVoice"><option value="slow" ${p.voice_speed === 'slow' ? 'selected' : ''}>${L('Slow','ধীর')}</option><option value="normal" ${p.voice_speed !== 'slow' && p.voice_speed !== 'fast' ? 'selected' : ''}>${L('Normal','স্বাভাবিক')}</option><option value="fast" ${p.voice_speed === 'fast' ? 'selected' : ''}>${L('Fast','দ্রুত')}</option></select>
+      <button class="btn primary block" style="margin-top:12px" data-act="saveProfile">${L('Save profile','সেভ করুন')}</button></div>
+      <div class="card"><h3>${L('Membership','সদস্যপদ')}</h3><p>${L('Current plan: Free','বর্তমান প্ল্যান: ফ্রি')}</p></div>`;
   }
 };
 
-/* ================= GLOBAL CLICK / CHANGE HANDLING ================= */
+/* ================= CLICK HANDLERS ================= */
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (el) {
     const act = el.dataset.act;
     if (act === 'go') { go(el.dataset.to); return; }
     if (act === 'say') { Aud.speak(el.dataset.text || ''); return; }
-    if (act === 'flipCard') {
-      const b = $('#fcBack'); if (b) b.hidden = !b.hidden;
-      return;
-    }
+    if (act === 'flipCard') { const b = $('#fcBack'); if (b) b.hidden = !b.hidden; return; }
     if (act === 'retry') { boot(); return; }
     if (act === 'backToSetup') { S.report = null; render(); return; }
-    if (act === 'finishOnboard') {
-      busy(el, async () => {
-        await saveProfile({
-          name: $('#ob-name').value.trim(),
-          goal: $('#ob-goal').value,
-          daily_goal: +$('#ob-daily').value,
-          level: $('#ob-level').value,
-          onboarded: true
-        });
-        await refreshStats();
-        go('home');
-      });
-      return;
-    }
-    if (act === 'planDone') {
-      busy(el, async () => {
-        const res = await api('/api/study-plan/complete', { body: { date: S.plan.date, task_id: el.dataset.id } });
-        S.plan.completed = res.completed || [];
-        const d = D(); d.xp = (+d.xp || 0) + (+res.xp_earned || 0);
-        toast(L('Task completed', 'কাজ সম্পন্ন'), 'ok');
-        render();
-      });
-      return;
-    }
+    if (act === 'finishOnboard') { busy(el, async () => { await saveProfile({ name: $('#ob-name').value.trim(), goal: $('#ob-goal').value, daily_goal: +$('#ob-daily').value, level: $('#ob-level').value, onboarded: true }); await refreshStats(); go('home'); }); return; }
+    if (act === 'planDone') { busy(el, async () => { const res = await api('/api/study-plan/complete', { body: { date: S.plan.date, task_id: el.dataset.id } }); S.plan.completed = res.completed || []; const d = D(); d.xp = (+d.xp || 0) + (+res.xp_earned || 0); render(); }); return; }
     if (act === 'startCall') { startCall(); return; }
     if (act === 'endCall') { endCall(); return; }
-    if (act === 'sendText') {
-      const inp = $('#ctext'); const v = inp ? inp.value.trim() : '';
-      if (!v || !C) return;
-      if (inp) inp.value = '';
-      callChat(v); return;
-    }
+    if (act === 'sendText') { const inp = $('#ctext'); const v = inp ? inp.value.trim() : ''; if (!v || !C) return; if (inp) inp.value = ''; callChat(v); return; }
     if (act === 'mic') {
       if (!C || !C.active) return;
-      if (C.rec) {
-        const rec = C.rec; C.rec = null;
-        rec.stop().then(async ({ blob }) => {
-          if (!C || !C.active) return;
-          if (blob.size < 800) { setStatus(idleStatus()); return; }
-          setStatus('transcribing');
-          try {
-            const txt = await transcribe(blob);
-            if (txt) await callChat(txt);
-            else { toast(L('No speech detected', 'কোনো কথা শোনা যায়নি'), 'info'); setStatus(idleStatus()); }
-          } catch(err) { toast(err.message, 'err'); setStatus(idleStatus()); }
-        });
-      } else {
-        busy(el, async () => {
-          if (C.aiSpeaking) { Aud.stop(); C.aiSpeaking = false; }
-          if (!(await ensureMic())) return;
-          C.rec = makeRec(C.stream); C.rec.start(); setStatus('recording');
-        });
-      }
+      if (C.rec) { const rec = C.rec; C.rec = null; rec.stop().then(async ({ blob }) => { if (!C || !C.active) return; if (blob.size < 800) { setStatus(idleStatus()); return; } setStatus('transcribing'); try { const txt = await transcribe(blob); if (txt) await callChat(txt); else { toast(L('No speech detected','কোনো কথা শোনা যায়নি'), 'info'); setStatus(idleStatus()); } } catch(err) { toast(err.message, 'err'); addBubble('sys', { text: L('Could not hear that clearly. Please say it again or type below.','স্পষ্ট শোনা যায়নি। আবার বলুন বা টাইপ করুন।') }); setStatus(idleStatus()); } }); }
+      else { busy(el, async () => { if (C.aiSpeaking) { Aud.stop(); C.aiSpeaking = false; } if (!(await ensureMic())) return; C.rec = makeRec(C.stream); C.rec.start(); setStatus('recording'); }); }
       return;
     }
     if (act === 'mute') {
       if (!C || !C.active) return;
       C.muted = !C.muted;
       if (C.stream) C.stream.getAudioTracks().forEach(t => { t.enabled = !C.muted; });
-      const btn = $('#cmute');
-      if (btn) { btn.classList.toggle('on', C.muted); btn.innerHTML = C.muted ? ICON.micoff : ICON.mic; }
-      if (C.muted) { stopVAD(); stopRec(); setStatus('muted'); }
-      else { setStatus(idleStatus()); if (C.handsfree) startVAD(); }
+      const btn = $('#cmute'); if (btn) { btn.classList.toggle('on', C.muted); btn.innerHTML = C.muted ? ICON.micoff : ICON.mic; }
+      if (C.muted) { stopVAD(); stopRec(); setStatus('muted'); } else { setStatus(idleStatus()); if (C.handsfree) startVAD(); }
       return;
     }
-    if (act === 'retryStart') {
-      if (C && C.active) callChat('__START__', true);
-      return;
-    }
-    if (act === 'saveReportMistake') {
-      if (!S.report) return;
-      busy(el, async () => {
-        await saveMistake({
-          original: S.report.mistake_original,
-          corrected: S.report.mistake_corrected,
-          bangla: S.report.mistake_bangla,
-          rule: S.report.mistake_rule
-        });
-        toast(L('Saved to My Mistakes', 'ভুলের তালিকায় সেভ হয়েছে'), 'ok');
-      });
-      return;
-    }
+    if (act === 'retryStart') { if (C && C.active) callChat('__START__', true); return; }
+    if (act === 'saveReportMistake') { if (!S.report) return; busy(el, async () => { await saveMistake({ original: S.report.mistake_original, corrected: S.report.mistake_corrected, bangla: S.report.mistake_bangla, rule: S.report.mistake_rule }); toast(L('Saved to My Mistakes','ভুলের তালিকায় সেভ হয়েছে'), 'ok'); }); return; }
     if (act === 'openCourse') { openCourse(el.dataset.id, el.dataset.title, el.dataset.level); return; }
-    if (act === 'analyseDoc') {
-      busy(el, async () => {
-        const f = $('#docfile').files[0]; if (!f) throw new Error(L('Choose a file first', 'আগে ফাইল বাছুন'));
-        const fd = new FormData(); fd.append('file', f);
-        const j = await api('/api/documents/analyze?task=explain', { form: fd, timeout: 60000 });
-        $('#docres').innerHTML = `<div class="card flat"><b>${esc(j.filename)}</b> (${j.extracted_characters} ${L('chars', 'অক্ষর')} · OCR: ${j.ocr_performed ? 'yes' : 'no'})</div><div class="md">${md(j.result || j.text || '')}</div>`;
-      });
-      return;
-    }
-    if (act === 'startPlacement') {
-      busy(el, async () => {
-        const j = await api('/api/placement/generate', { body: { level: level() }, timeout: 60000 });
-        S.placementState = { test_id: j.test_id, questions: j.questions, answers: [] };
-        render();
-      });
-      return;
-    }
-    if (act === 'placePick') {
-      const q = +el.dataset.q, v = +el.dataset.v;
-      if (S.placementState) {
-        S.placementState.answers[q] = v;
-        $$(`[data-act="placePick"][data-q="${q}"]`).forEach(b => b.classList.toggle('on', +b.dataset.v === v));
-      }
-      return;
-    }
-    if (act === 'placeSubmit') {
-      busy(el, async () => {
-        const st = S.placementState; if (!st) return;
-        const answers = st.questions.map((_, i) => st.answers[i] ?? -1);
-        const j = await api('/api/placement/submit', { body: { test_id: st.test_id, answers }, timeout: 45000 });
-        await saveProfile({ level: j.level });
-        S.placementState = null;
-        toast(`${L('Estimated level', 'সম্ভাব্য লেভেল')}: ${j.level} (${j.score}%)`, 'ok', 5000);
-        await refreshStats(); render();
-      });
-      return;
-    }
-    if (act === 'runAiMode') {
-      busy(el, async () => {
-        const text = $('#aimodeText').value.trim(); if (!text) throw new Error(L('Write something first', 'আগে কিছু লিখুন'));
-        const j = await api('/api/ai/mode', { body: { mode: $('#aimode').value, text, level: level(), lang: S.lang }, timeout: 60000 });
-        $('#aimodeRes').innerHTML = md(j.result || '');
-      });
-      return;
-    }
-    if (act === 'makeRoadmap') {
-      busy(el, async () => {
-        const j = await api('/api/roadmap', { body: { level: level(), goal: P().goal || 'General English' }, timeout: 60000 });
-        $('#roadmapRes').innerHTML = (j.roadmap || []).map(w => `<div class="card"><b>${L('Week', 'সপ্তাহ')} ${esc(w.week)} · ${esc(w.focus)}</b><p class="mu">${esc((w.outcomes || []).join(' · '))}</p><p>${esc((w.activities || []).join(' · '))}</p></div>`).join('');
-      });
-      return;
-    }
-    if (act === 'saveMemory') {
-      busy(el, async () => {
-        const c = $('#memInput').value.trim(); if (!c) return;
-        await api('/api/memory', { body: { content: c, kind: 'learning_preference' } });
-        $('#memInput').value = ''; views.lab.mount();
-      });
-      return;
-    }
-    if (act === 'delMemory') {
-      busy(el, async () => { await api('/api/memory/delete', { body: { id: el.dataset.id } }); views.lab.mount(); });
-      return;
-    }
-    if (act === 'assessResponse') {
-      busy(el, async () => {
-        const text = $('#assessText').value.trim(); if (!text) return;
-        const j = await api('/api/exams/assess', { body: { kind: $('#assessKind').value, text, level: level() }, timeout: 60000 });
-        const a = j.assessment || {};
-        $('#assessRes').innerHTML = `<b>${L('Practice score', 'প্র্যাকটিস স্কোর')}: ${a.overall ?? '—'}/100</b><p>${fmt(a.strengths)}</p><p>${fmt(a.improvements)}</p><p>${esc(a.corrected_sample || '')}</p>`;
-      });
-      return;
-    }
-    if (act === 'checkGrammar') {
-      busy(el, async () => {
-        const text = $('#gtext').value.trim(); if (!text) throw new Error(L('Write a sentence first', 'আগে বাক্য লিখুন'));
-        S.lastGrammar = Object.assign({ original: text }, await api('/api/ai/grammar', { body: { text }, timeout: 60000 }));
-        render();
-      });
-      return;
-    }
-    if (act === 'saveGrammarMistake') {
-      if (!S.lastGrammar) return;
-      busy(el, async () => {
-        await saveMistake({
-          original: S.lastGrammar.original,
-          corrected: S.lastGrammar.correct,
-          natural: S.lastGrammar.natural,
-          professional: S.lastGrammar.professional,
-          bangla: S.lastGrammar.bangla,
-          rule: S.lastGrammar.rule
-        });
-        toast(L('Saved to My Mistakes', 'ভুলের তালিকায় সেভ হয়েছে'), 'ok');
-      });
-      return;
-    }
+    if (act === 'analyseDoc') { busy(el, async () => { const f = $('#docfile').files[0]; if (!f) throw new Error(L('Choose a file first','আগে ফাইল বাছুন')); const fd = new FormData(); fd.append('file', f); const j = await api('/api/documents/analyze?task=explain', { form: fd, timeout: 60000 }); $('#docres').innerHTML = `<div class="card flat"><b>${esc(j.filename)}</b> (${j.extracted_characters} ${L('chars','অক্ষর')} · OCR: ${j.ocr_performed ? 'yes' : 'no'})</div><div class="md">${md(j.result || j.text || '')}</div>`; }); return; }
+    if (act === 'startPlacement') { busy(el, async () => { const j = await api('/api/placement/generate', { body: { level: level() }, timeout: 60000 }); S.placementState = { test_id: j.test_id, questions: j.questions, answers: [] }; render(); }); return; }
+    if (act === 'placePick') { const q = +el.dataset.q, v = +el.dataset.v; if (S.placementState) { S.placementState.answers[q] = v; render(); } return; }
+    if (act === 'placeSubmit') { busy(el, async () => { const st = S.placementState; if (!st) return; const answers = st.questions.map((_, i) => st.answers[i] ?? -1); const j = await api('/api/placement/submit', { body: { test_id: st.test_id, answers }, timeout: 45000 }); await saveProfile({ level: j.level }); S.placementState = null; toast(`${L('Estimated level','সম্ভাব্য লেভেল')}: ${j.level} (${j.score}%)`, 'ok', 5000); await refreshStats(); render(); }); return; }
+    if (act === 'runAiMode') { busy(el, async () => { const text = $('#aimodeText').value.trim(); if (!text) throw new Error(L('Write something first','আগে লিখুন')); const j = await api('/api/ai/mode', { body: { mode: $('#aimode').value, text, level: level(), lang: S.lang }, timeout: 60000 }); $('#aimodeRes').innerHTML = md(j.result || ''); }); return; }
+    if (act === 'makeRoadmap') { busy(el, async () => { const j = await api('/api/roadmap', { body: { level: level(), goal: P().goal || 'General English' }, timeout: 60000 }); $('#roadmapRes').innerHTML = (j.roadmap || []).map(w => `<div class="card"><b>${L('Week','সপ্তাহ')} ${esc(w.week)} · ${esc(w.focus)}</b><p class="mu">${esc((w.outcomes || []).join(' · '))}</p><p>${esc((w.activities || []).join(' · '))}</p></div>`).join(''); }); return; }
+    if (act === 'saveMemory') { busy(el, async () => { const c = $('#memInput').value.trim(); if (!c) return; await api('/api/memory', { body: { content: c, kind: 'learning_preference' } }); $('#memInput').value = ''; views.lab.mount(); }); return; }
+    if (act === 'delMemory') { busy(el, async () => { await api('/api/memory/delete', { body: { id: el.dataset.id } }); views.lab.mount(); }); return; }
+    if (act === 'assessResponse') { busy(el, async () => { const text = $('#assessText').value.trim(); if (!text) return; const j = await api('/api/exams/assess', { body: { kind: $('#assessKind').value, text, level: level() }, timeout: 60000 }); const a = j.assessment || {}; $('#assessRes').innerHTML = `<b>${L('Practice score','প্র্যাকটিস স্কোর')}: ${a.overall ?? '—'}/100</b><p>${fmt(a.strengths)}</p><p>${fmt(a.improvements)}</p><p>${esc(a.corrected_sample || '')}</p>`; }); return; }
+    if (act === 'checkGrammar') { busy(el, async () => { const text = $('#gtext').value.trim(); if (!text) throw new Error(L('Write a sentence first','আগে বাক্য লিখুন')); S.lastGrammar = Object.assign({ original: text }, await api('/api/ai/grammar', { body: { text }, timeout: 60000 })); render(); }); return; }
+    if (act === 'tryGrammarExample') { busy(el, async () => { const text = 'Yesterday I go to market and buy some vegetable.'; $('#gtext').value = text; S.lastGrammar = Object.assign({ original: text }, await api('/api/ai/grammar', { body: { text }, timeout: 60000 })); render(); }); return; }
+    if (act === 'saveGrammarMistake') { if (!S.lastGrammar) return; busy(el, async () => { await saveMistake({ original: S.lastGrammar.original, corrected: S.lastGrammar.correct, natural: S.lastGrammar.natural, professional: S.lastGrammar.professional, bangla: S.lastGrammar.bangla, rule: S.lastGrammar.rule }); toast(L('Saved to My Mistakes','সেভ হয়েছে'), 'ok'); }); return; }
     if (act === 'listenCard') { Aud.speak(el.dataset.text || ''); return; }
-    if (act === 'rateCard') {
-      busy(el, async () => {
-        await api('/api/reviews/rate', { body: { id: el.dataset.id, rating: el.dataset.r } });
-        views.vocab.mount();
-      });
-      return;
-    }
-    if (act === 'addCard') {
-      busy(el, async () => {
-        const front = $('#newFront').value.trim(), back = $('#newBack').value.trim();
-        if (!front || !back) throw new Error(L('Enter both sides', 'দুটো ঘরই পূরণ করুন'));
-        await api('/api/reviews', { body: { front, back } });
-        views.vocab.mount();
-      });
-      return;
-    }
-    if (act === 'delMistake') {
-      busy(el, async () => { await api('/api/mistakes/delete', { body: { id: el.dataset.id } }); views.mistakes.mount(); });
-      return;
-    }
-    if (act === 'genQuiz') {
-      busy(el, async () => {
-        const j = await api('/api/quiz/generate', { body: { level: $('#qlv').value, topic: $('#qtopic').value, kind: $('#qkind').value }, timeout: 60000 });
-        S.quizState = { test_id: j.test_id, kind: j.kind, passage: j.passage, listening_script: j.listening_script, questions: j.questions, answers: [] };
-        render();
-      });
-      return;
-    }
-    if (act === 'quizPick') {
-      const q = +el.dataset.q, v = +el.dataset.v;
-      if (S.quizState) {
-        S.quizState.answers[q] = v;
-        $$(`[data-act="quizPick"][data-q="${q}"]`).forEach(b => b.classList.toggle('on', +b.dataset.v === v));
-      }
-      return;
-    }
-    if (act === 'submitQuiz') {
-      busy(el, async () => {
-        const st = S.quizState; if (!st) return;
-        const answers = st.questions.map((_, i) => st.answers[i] ?? -1);
-        const res = await api('/api/quiz/submit', { body: { test_id: st.test_id, answers }, timeout: 45000 });
-        st.result = res; render(); refreshStats();
-      });
-      return;
-    }
+    if (act === 'rateCard') { busy(el, async () => { await api('/api/reviews/rate', { body: { id: el.dataset.id, rating: el.dataset.r } }); views.vocab.mount(); }); return; }
+    if (act === 'addCard') { busy(el, async () => { const front = $('#newFront').value.trim(), back = $('#newBack').value.trim(); if (!front || !back) throw new Error(L('Enter both sides','দুটো ঘর পূরণ করুন')); await api('/api/reviews', { body: { front, back } }); views.vocab.mount(); }); return; }
+    if (act === 'delMistake') { busy(el, async () => { await api('/api/mistakes/delete', { body: { id: el.dataset.id } }); views.mistakes.mount(); }); return; }
+    if (act === 'genQuiz') { busy(el, async () => { const j = await api('/api/quiz/generate', { body: { level: $('#qlv').value, topic: $('#qtopic').value, kind: $('#qkind').value }, timeout: 60000 }); S.quizState = { test_id: j.test_id, kind: j.kind, passage: j.passage, listening_script: j.listening_script, questions: j.questions, answers: [] }; render(); }); return; }
+    if (act === 'quizPick') { if (!S.quizState || S.quizState.result) return; const q = +el.dataset.q, v = +el.dataset.v; S.quizState.answers[q] = v; render(); return; }
+    if (act === 'submitQuiz') { busy(el, async () => { const st = S.quizState; if (!st || st.result) return; const answers = st.questions.map((_, i) => st.answers[i] ?? -1); const res = await api('/api/quiz/submit', { body: { test_id: st.test_id, answers }, timeout: 45000 }); st.result = res; render(); refreshStats(); const rc = $('#quizResultCard'); if (rc) rc.scrollIntoView({ behavior: 'smooth', block: 'center' }); }); return; }
+    if (act === 'newQuiz') { S.quizState = null; render(); return; }
     if (act === 'pitchRec') {
-      if (S.pitchState && S.pitchState.rec) {
-        // stop
-        return;
-      }
-      busy(el, async () => {
-        if (!(await ensurePitchMic())) return;
-        S.pitchState = { rec: true, sec: 60, text: '', res: null, stream: S.pitchStream, recObj: makeRec(S.pitchStream) };
-        S.pitchState.recObj.start();
-        render();
-        S.pitchTimer = setInterval(() => {
-          if (!S.pitchState || !S.pitchState.rec) return clearInterval(S.pitchTimer);
-          S.pitchState.sec--;
-          const t = $('#pTimer'); if (t) t.textContent = Math.max(0, S.pitchState.sec) + 's';
-          if (S.pitchState.sec <= 0) stopPitch();
-        }, 1000);
-      });
+      if (S.pitchState && S.pitchState.rec) { stopPitch(); return; }
+      busy(el, async () => { if (!(await ensurePitchMic())) return; S.pitchState = { rec: true, sec: 60, text: '', res: null, recObj: makeRec(S.pitchStream) }; S.pitchState.recObj.start(); render(); S.pitchTimer = setInterval(() => { if (!S.pitchState || !S.pitchState.rec) return clearInterval(S.pitchTimer); S.pitchState.sec--; const t = $('#pTimer'); if (t) t.textContent = Math.max(0, S.pitchState.sec) + 's'; if (S.pitchState.sec <= 0) stopPitch(); }, 1000); });
       return;
     }
-    if (act === 'analysePitch') {
-      busy(el, async () => {
-        const text = $('#pText').value.trim(); if (!text) throw new Error(L('Write or record a pitch first', 'আগে পিচ লিখুন বা রেকর্ড করুন'));
-        const res = await api('/api/ai/pitch', { body: { text }, timeout: 45000 });
-        if (!S.pitchState) S.pitchState = { rec: false, sec: 60, text, res };
-        else { S.pitchState.text = text; S.pitchState.res = res; }
-        render();
-      });
-      return;
-    }
-    if (act === 'saveProfile') {
-      busy(el, async () => {
-        await saveProfile({
-          name: $('#pfName').value.trim(),
-          level: $('#pfLevel').value,
-          daily_goal: +$('#pfDaily').value,
-          goal: $('#pfGoal').value,
-          voice_speed: $('#pfVoice').value
-        });
-        toast(L('Profile saved', 'প্রোফাইল সেভ হয়েছে'), 'ok');
-        await refreshStats();
-      });
-      return;
-    }
-    if (act === 'adminCheck') {
-      busy(el, async () => {
-        const r = await fetch(API + '/api/admin/overview', { headers: { 'X-Admin-Token': $('#admToken').value } });
-        const j = await r.json();
-        $('#admRes').textContent = r.ok ? JSON.stringify(j, null, 2) : (j.error || 'Denied');
-      });
-      return;
-    }
+    if (act === 'analysePitch') { busy(el, async () => { const text = $('#pText').value.trim(); if (!text) throw new Error(L('Write or record a pitch first','আগে পিচ দিন')); const res = await api('/api/ai/pitch', { body: { text }, timeout: 45000 }); if (!S.pitchState) S.pitchState = { rec: false, sec: 60, text, res }; else { S.pitchState.text = text; S.pitchState.res = res; } render(); }); return; }
+    if (act === 'saveProfile') { busy(el, async () => { await saveProfile({ name: $('#pfName').value.trim(), level: $('#pfLevel').value, daily_goal: +$('#pfDaily').value, goal: $('#pfGoal').value, voice_speed: $('#pfVoice').value }); toast(L('Profile saved','সেভ হয়েছে'), 'ok'); await refreshStats(); }); return; }
     if (act === 'retryAcademy') { views.academy.mount(); return; }
     if (act === 'retryVocab') { views.vocab.mount(); return; }
     if (act === 'retryMistakes') { views.mistakes.mount(); return; }
     if (act === 'retryProgress') { views.progress.mount(); return; }
     if (act === 'retryLeaders') { views.leaders.mount(); return; }
     if (act === 'lessonStart') { startLesson(el.dataset.cid, +el.dataset.idx, el.dataset.title); return; }
-    if (act === 'lessonDone') {
-      busy(el, async () => {
-        await api('/api/events', { body: { event: 'lesson_completed' } });
-        toast(L('Lesson completed +5 XP', 'লেসন সম্পন্ন +৫ XP'), 'ok');
-        refreshStats();
-      });
-      return;
-    }
+    if (act === 'lessonDone') { busy(el, async () => { await api('/api/events', { body: { event: 'lesson_completed' } }); toast(L('Lesson completed +5 XP','লেসন সম্পন্ন +৫ XP'), 'ok'); refreshStats(); }); return; }
     return;
   }
-
-  // Navigation bar
   const nav = e.target.closest('#nav [data-nav]');
-  if (nav) {
-    const g = nav.dataset.nav;
-    go(S.last[g] || DEFAULT_ROUTE[g]);
-    return;
-  }
-  // Tab
+  if (nav) { const g = nav.dataset.nav; go(S.last[g] || DEFAULT_ROUTE[g]); return; }
   const tab = e.target.closest('.tab[data-to]');
   if (tab) { go(tab.dataset.to); return; }
-  // Status
   if (e.target.closest('#status')) { checkHealth(); return; }
-  // Lang
-  if (e.target.closest('#langbtn')) {
-    S.lang = S.lang === 'bn' ? 'en' : 'bn';
-    LS.set('sir.lang', S.lang);
-    applyStatic(); render();
-    return;
-  }
-  // Modal backdrop
+  if (e.target.closest('#langbtn')) { S.lang = S.lang === 'bn' ? 'en' : 'bn'; LS.set('sir.lang', S.lang); applyStatic(); render(); return; }
   const m = $('#modal');
   if (m && m.classList.contains('open') && e.target === m) closeModal();
 });
@@ -1465,121 +1013,85 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-chg]');
   if (!el) return;
-  const act = el.dataset.chg;
-  if (act === 'setupLevel') {
-    const lv = el.value;
-    const sc = $('#cs-scen');
-    if (sc) sc.innerHTML = scenOpts(lv, sc.value);
-    return;
-  }
-  if (act === 'toggleHF') {
+  if (el.dataset.chg === 'setupLevel') {
+    const sc = $('#cs-scen'); if (sc) sc.innerHTML = scenOpts(el.value, sc.value);
+  } else if (el.dataset.chg === 'toggleHF') {
     if (C && C.active) {
       C.handsfree = el.checked;
       if (C.handsfree && C.micOk && !C.muted) { setStatus('listening'); startVAD(); }
       else { stopVAD(); stopRec(); setStatus(idleStatus()); }
     }
-    return;
   }
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.id === 'ctext') {
-    const btn = $('[data-act="sendText"]'); if (btn) btn.click();
-  }
+  if (e.key === 'Enter' && e.target.id === 'ctext') { const btn = $('[data-act="sendText"]'); if (btn) btn.click(); }
 });
 
 /* Pitch helpers */
 async function ensurePitchMic() {
   if (S.pitchStream) return true;
-  if (!micSupported()) { toast(L('Microphone not supported. Type your pitch.', 'মাইক সাপোর্ট করে না। পিচ টাইপ করুন।'), 'info'); return false; }
-  try { S.pitchStream = await getMic(); return true; }
-  catch(e) { toast(micError(e), 'err'); return false; }
+  if (!micSupported()) { toast(L('Microphone not supported. Type your pitch.','মাইক সাপোর্ট করে না। টাইপ করুন।'), 'info'); return false; }
+  try { S.pitchStream = await getMic(); return true; } catch(e) { toast(micError(e), 'err'); return false; }
 }
 async function stopPitch() {
   if (!S.pitchState || !S.pitchState.recObj) return;
   clearInterval(S.pitchTimer);
   const { blob } = await S.pitchState.recObj.stop();
   try { S.pitchStream && S.pitchStream.getTracks().forEach(t => t.stop()); } catch(e) {}
-  S.pitchStream = null;
-  S.pitchState.rec = false; S.pitchState.recObj = null;
+  S.pitchStream = null; S.pitchState.rec = false; S.pitchState.recObj = null;
   render();
-  try {
-    const txt = await transcribe(blob);
-    S.pitchState.text = txt;
-    const pText = $('#pText'); if (pText) pText.value = txt;
-    toast(L('Transcribed. Now tap Analyse pitch.', 'লেখায় রূপান্তর হয়েছে। এখন Analyse চাপুন।'), 'ok');
-  } catch(e) { toast(e.message, 'err'); }
+  try { const txt = await transcribe(blob); S.pitchState.text = txt; const pText = $('#pText'); if (pText) pText.value = txt; toast(L('Transcribed. Now tap Analyse pitch.','লেখায় রূপান্তর হয়েছে। এখন Analyse চাপুন।'), 'ok'); } catch(e) { toast(e.message, 'err'); }
 }
 
-/* Course lesson helper */
 async function openCourse(id, title, lv) {
-  const html = `<p class="mu">${L('Loading lessons…', 'লেসন লোড হচ্ছে…')}</p>`;
-  const m = modal({ title: `${title} · ${lv}`, html: '<div id="lesList"></div>' });
+  modal({ title: `${title} · ${lv}`, html: '<div id="lesList">' + spin() + '</div>' });
   try {
     const j = await api('/api/courses', { timeout: 45000 });
     const course = (j.courses || []).find(c => c.id === id);
     const box = $('#lesList');
-    if (!course) { box.innerHTML = empty(L('Not found', 'পাওয়া যায়নি')); return; }
+    if (!course) { box.innerHTML = empty(L('Not found','পাওয়া যায়নি')); return; }
     box.innerHTML = course.lessons.map((l, i) => `<button class="li" data-act="lessonStart" data-cid="${esc(id)}" data-idx="${i}" data-title="${esc(l[0])}"><div class="ic">${i + 1}</div><div class="t"><b>${esc(l[0])}</b><small>${esc(l[1])}</small></div></button>`).join('');
   } catch(e) { $('#lesList').innerHTML = esc(e.message); }
 }
-
 async function startLesson(cid, idx, title) {
-  const m = modal({
-    title: `${title} · ${idx + 1}`,
-    html: `<div id="lesBody">${spin()}</div>`,
-    actions: [{ label: L('Close', 'বন্ধ'), cls: 'ghost', run: () => false }]
-  });
+  modal({ title: `${title} · ${idx + 1}`, html: `<div id="lesBody">${spin()}</div>`, actions: [{ label: L('Close','বন্ধ'), cls: 'ghost', run: () => false }] });
   try {
     const j = await api(`/api/courses/${encodeURIComponent(cid)}/lessons/${idx}`, { timeout: 60000 });
-    $('#lesBody').innerHTML = `<div class="md">${md(j.content || '')}</div><div class="card flat" style="margin-top:10px"><b>${L('Practice', 'অনুশীলন')}:</b> ${esc(j.practice_prompt || '')}</div><button class="btn primary block" style="margin-top:10px" data-act="lessonDone">${L('Mark lesson complete +5 XP', 'লেসন সম্পন্ন করুন +৫ XP')}</button>`;
+    $('#lesBody').innerHTML = `<div class="md">${md(j.content || '')}</div><div class="card flat" style="margin-top:10px"><b>${L('Practice','অনুশীলন')}:</b> ${esc(j.practice_prompt || '')}</div><button class="btn primary block" style="margin-top:10px" data-act="lessonDone">${L('Mark lesson complete +5 XP','লেসন সম্পন্ন +৫ XP')}</button>`;
   } catch(e) { $('#lesBody').innerHTML = esc(e.message); }
 }
 
 /* ================= BOOT ================= */
 function showBootError(msg) {
-  $('#view').innerHTML = `<div class="card glow" style="margin-top:24px">
-    <h1>${L('Server not ready yet', 'সার্ভার এখনো প্রস্তুত নয়')}</h1>
-    <p class="mu">${esc(msg || L('Render free server can take 30–50 seconds to wake up after being idle.','Render ফ্রি সার্ভার ঘুমিয়ে থাকলে জাগতে ৩০–৫০ সেকেন্ড লাগতে পারে।'))}</p>
-    <button class="btn primary block" style="margin-top:12px" data-act="retry">${L('Retry', 'আবার চেষ্টা করুন')}</button>
-  </div>`;
+  $('#view').innerHTML = `<div class="card glow" style="margin-top:24px"><h1>${L('Server not ready yet','সার্ভার এখনো প্রস্তুত নয়')}</h1><p class="mu">${esc(msg || L('Render free server can take 30–50 seconds to wake up.','Render ফ্রি সার্ভার জাগতে ৩০–৫০ সেকেন্ড লাগতে পারে।'))}</p><button class="btn primary block" style="margin-top:12px" data-act="retry">${L('Retry','আবার চেষ্টা করুন')}</button></div>`;
 }
-
 async function boot() {
-  setViewport();
-  applyStatic();
-  $('#view').innerHTML = `<div class="splash"><div class="logo">S</div><div class="spin-box"><span class="spin"></span><span>${L('Starting…','শুরু হচ্ছে…')}</span></div><p class="mu sm">${L('Waking up server… can take up to 50 seconds.','সার্ভার জাগছে… ৫০ সেকেন্ড পর্যন্ত লাগতে পারে।')}</p></div>`;
+  setViewport(); applyStatic();
+  $('#view').innerHTML = `<div class="splash"><div class="logo">S</div><div class="spin-box"><span class="spin"></span><span>${L('Starting…','শুরু হচ্ছে…')}</span></div><p class="mu sm">${L('Waking up server… up to 50 seconds.','সার্ভার জাগছে… ৫০ সেকেন্ড পর্যন্ত লাগতে পারে।')}</p></div>`;
   setOnline('wait');
   try {
     if (tg && tg.initData) S.auth = 'tg';
     else if (S.token) S.auth = 'web';
-
     if (S.auth) {
       try { await loadUser(); }
       catch(e) {
-        if (e.status === 401 || e.status === 403) {
-          if (!(await reauth())) throw e;
-          await loadUser();
-        } else throw e;
+        if (e.status === 401 || e.status === 403) { if (!(await reauth())) throw e; await loadUser(); }
+        else throw e;
       }
     } else {
-      await newSession();
-      S.auth = 'web';
-      await loadUser();
+      await newSession(); S.auth = 'web'; await loadUser();
     }
-    setOnline('ok');
-    checkHealth();
+    setOnline('ok'); checkHealth();
     if (!P().onboarded && !P().goal) go('onboarding');
     else go('home');
   } catch(e) {
-    setOnline('bad');
-    showBootError(e.message);
+    setOnline('bad'); showBootError(e.message);
   }
 }
 
 window.addEventListener('resize', setViewport);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', setViewport);
-
 boot();
 
 })();
