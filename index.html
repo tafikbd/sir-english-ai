@@ -130,5 +130,23 @@
   <div id="stPdfOut"></div>
  </div>
 </section>
+<section class="scr" id="s-tools">
+ <h1>🧰 Tools <span class="tag">PRO</span></h1><p class="mu">উচ্চারণ • অনুবাদ • ডিকশনারি • নোটবুক • ব্যাকআপ</p>
+ <div class="tabs" id="tlTabs"><button data-t="shadow" class="on">🗣</button><button data-t="trans">🌐</button><button data-t="dict">📖</button><button data-t="book">📒</button><button data-t="backup">💾</button></div>
+ <div id="tl-shadow"><div class="card"><b>🗣 Pronunciation Shadowing • উচ্চারণ অনুশীলন</b><p class="mu">শুনুন → নিজে বলুন → শব্দ-ধরে মিল দেখুন।</p>
+  <div class="row"><input id="shTopic" placeholder="Topic (optional)"><button class="btn sm" id="shNew" style="flex:0;white-space:nowrap">✨ New</button></div>
+  <div class="card" id="shSent" style="font-size:20px;text-align:center">—</div>
+  <div class="wave" id="shWave"></div>
+  <div class="row"><button class="btn ghost" id="shListen">🔊 Listen</button><button class="btn ghost" id="shSlow">🐢 Slow</button><button class="btn" id="shRec">🎙 Speak</button></div><div id="shOut"></div></div></div>
+ <div id="tl-trans" class="hide"><div class="card"><b>🌐 Translator • অনুবাদক</b>
+  <div class="row" style="margin:8px 0"><button class="chip sel" id="trDir">EN → বাংলা</button></div>
+  <textarea id="trIn" rows="3" placeholder="Type here... • এখানে লিখুন"></textarea><br><br><button class="btn" id="trGo">Translate • অনুবাদ করুন</button><div id="trOut"></div></div></div>
+ <div id="tl-dict" class="hide"><div class="card"><b>📖 Dictionary • ডিকশনারি</b>
+  <div class="row" style="margin-top:8px"><input id="dcIn" placeholder="word or phrase..."><button class="btn sm" id="dcGo" style="flex:0">🔍</button></div><div id="dcOut"></div></div></div>
+ <div id="tl-book" class="hide"><div class="card"><b>📒 Mistake Notebook • ভুলের খাতা</b><div id="bkMist"></div></div>
+  <div class="card"><b>🗂 Saved Notes • সংরক্ষিত নোট</b><div id="bkNotes"></div></div></div>
+ <div id="tl-backup" class="hide"><div class="card"><b>💾 Backup & Restore • ব্যাকআপ</b><p class="mu">আপনার ভোকাব, ভুল, নোট, রোডম্যাপ সব এক জায়গায়। সার্ভার রিসেট হলেও হারাবে না।</p>
+  <button class="btn" id="bkCopy">⧉ Copy backup • ব্যাকআপ কপি</button><br><br><textarea id="bkText" rows="5" placeholder="Paste backup here to restore • রিস্টোরের জন্য পেস্ট করুন"></textarea><br><br><button class="btn ghost" id="bkRestore">♻️ Restore • ফিরিয়ে আনুন</button></div></div>
+</section>
 <nav id="nav"></nav>
 <script src="app.js"></script></body></html>
