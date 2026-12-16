@@ -26,10 +26,10 @@ function toast(m){const e=$("#toast");e.textContent=m;e.style.display="block";se
 let SESSION=localStorage.getItem("ses")||"";
 async function hdr(){const h={};if(TG&&TG.initData)h["X-Init-Data"]=TG.initData;else{if(!SESSION){const r=await fetch(API+"/api/session",{method:"POST"});SESSION=(await r.json()).session;localStorage.setItem("ses",SESSION)}h["X-Session"]=SESSION}return h}
 async function api(p,body,raw){try{const h=await hdr();let o={headers:h};if(body instanceof FormData){o.method="POST";o.body=body}else if(body){o.method="POST";h["Content-Type"]="application/json";o.body=JSON.stringify(body)}
- const r=await fetch(API+p,o);if(!r.ok)throw new Error(r.status);return raw?r:await r.json()}catch(e){toast(t("netErr")+" ("+p+")");throw e}}
+ const r=await fetch(API+p,o);if(!r.ok){let m="";try{m=(await r.text()).slice(0,120)}catch(_){}throw new Error(r.status+" "+m)}return raw?r:await r.json()}catch(e){toast(t("netErr")+" ("+p+") "+e.message);throw e}}
 // ---- router ----
-const NAV=[["home","🏠","home"],["coach","🎙️","coach"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["role","🎭","role"],["pitch","⏱","pitch"],["academy","🎓","academy"],["prog","📊","prog"]];
-const SCR={home:"s-home",coach:"s-coach",grammar:"s-grammar",vocab:"s-vocab",role:"s-role",pitch:"s-pitch",academy:"s-academy",prog:"s-prog"};
+const NAV=[["home","🏠","home"],["coach","🎙️","coach"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["role","🎭","role"],["pitch","⏱","pitch"],["listen","🎧","listen"],["write","📝","write"],["academy","🎓","academy"],["prog","📊","prog"]];
+const SCR={home:"s-home",coach:"s-coach",grammar:"s-grammar",vocab:"s-vocab",role:"s-role",pitch:"s-pitch",listen:"s-listen",write:"s-write",academy:"s-academy",prog:"s-prog"};
 let cur="home";
 function go(n){if(!S.done&&!["onb","pers","place"].includes(n))return;if(V.call&&n!=="coach")endCall();cur=n;$$(".scr").forEach(s=>s.classList.remove("on"));
  const id=SCR[n]||"s-"+n;$("#"+id).classList.add("on");$("#nav").style.display=S.done?"flex":"none";$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.n===n));
@@ -53,7 +53,7 @@ async function finishQ(){try{const r=await api("/api/quiz/score",{answers:QA});S
 $("#skipPlace").onclick=()=>{S.done=true;save();go("home");sync()};
 // ---- home ----
 const PLAN=[["Speaking Practice","কথা বলার অনুশীলন","coach",10],["Learn New Words","নতুন শব্দ শিখো","vocab",8],["Grammar Fix","গ্রামার","grammar",7],["Listening (Maya reads aloud)","শোনার অনুশীলন","coach",5]];
-const QUICK=[["🎙","Speaking","coach"],["📚","Vocabulary","vocab"],["✍️","Grammar","grammar"],["🎧","Listening","coach"],["📝","Writing","grammar"],["🔊","Pronunciation","pitch"],["📖","Reading","academy"],["🧪","Test","place"]];
+const QUICK=[["🎙","Speaking","coach"],["📚","Vocabulary","vocab"],["✍️","Grammar","grammar"],["🎧","Listening","listen"],["📝","Writing","write"],["🔊","Pronunciation","pitch"],["📖","Reading","listen"],["🧪","Test","place"]];
 function today(){return new Date().toISOString().slice(0,10)}
 function renderHome(){const m=S.hist.filter(h=>h.d===today()).reduce((a,h)=>a+h.m,0),p=Math.min(100,Math.round(m/S.mins*100));
  $("#hCefr").textContent=S.cefr;$("#hRing").style.setProperty("--p",p+"%");$("#hPct").textContent=p+"%";$("#hGoalTx").textContent=(S.lang==="bn"?"আজকের লক্ষ্য ":"Daily Goal ")+m+" / "+S.mins+" min";
@@ -63,7 +63,7 @@ function renderHome(){const m=S.hist.filter(h=>h.d===today()).reduce((a,h)=>a+h.
 $("#talkMaya").onclick=()=>go("coach");
 function logMin(m){S.hist.push({d:today(),m});if(S.hist.length>200)S.hist.shift();save()}
 // ---- Voice / chat ----
-const V={stream:null,rec:null,chunks:[],busy:false,call:false,hands:false,muted:false,speed:1,audio:null,ctx:null,raf:0,t0:Date.now()};
+const V={stream:null,rec:null,chunks:[],busy:false,call:false,hands:false,muted:false,barge:false,stopFlag:false,speed:1,audio:null,ctx:null,raf:0,t0:Date.now()};
 let msgs=[],lines=[];
 const wv=el=>{$(el).innerHTML="<i></i>".repeat(28)};wv("#wave");wv("#pWave");
 function setStatus(k){$("#status").textContent="● "+t(k)}
@@ -85,14 +85,18 @@ async function record(o){ // o:{auto,wave,onStop}
  rec.start();setStatus("listening");return{rec,done}}
 async function transcribe(blob){const ext=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";const f=new FormData();f.append("file",blob,"a."+ext);return(await api("/api/ai/transcribe",f)).text}
 async function turn(text){bubble("user",text);msgs.push({role:"user",content:text});lines.push(text);setStatus("thinking");
- try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);logMin(1);await speak(r.reply)}catch(e){setStatus("idle")}}
-async function speak(text){if(V.muted){setStatus("idle");return after()}V.busy=true;stopMicTracks();setStatus("speaking");
- try{const r=await api("/api/tts",{text,rate:1},true);const url=URL.createObjectURL(await r.blob());const a=V.audio=new Audio(url);a.playbackRate=V.speed;
-  await new Promise(res=>{a.onended=res;a.onerror=res;a.play().catch(res)});URL.revokeObjectURL(url)}catch(e){}
- V.busy=false;setStatus("idle");after()}
+ try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
+function watchBarge(){let stop=false,iv;getMic().then(st=>{if(stop)return;const ctx=V.ctx||(V.ctx=new(window.AudioContext||window.webkitAudioContext)());const an=ctx.createAnalyser();an.fftSize=256;ctx.createMediaStreamSource(st).connect(an);const b=new Uint8Array(256);let n=0;
+ iv=setInterval(()=>{an.getByteTimeDomainData(b);let s=0;for(const v of b)s+=(v-128)**2;n=Math.sqrt(s/256)>22?n+1:0;if(n>=3){V.stopFlag=true;if(V.audio){V.audio.pause();V.audio.dispatchEvent(new Event("ended"))}clearInterval(iv)}},100)}).catch(()=>{});return()=>{stop=true;clearInterval(iv)}}
+async function speak(text){if(V.muted){setStatus("idle");return after()}V.busy=true;V.stopFlag=false;const bg=V.barge&&V.call?watchBarge():null;if(!bg)stopMicTracks();setStatus("speaking");
+ const parts=(text.match(/[^.!?।]+[.!?।]*/g)||[text]).map(s=>s.trim()).filter(Boolean).slice(0,6);
+ const urls=parts.map(p=>api("/api/tts",{text:p,rate:1},true).then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(()=>null));
+ for(const u of urls){const url=await u;if(!url||V.stopFlag)continue;const a=V.audio=new Audio(url);a.playbackRate=V.speed;await new Promise(res=>{a.onended=res;a.onerror=res;a.play().catch(res)});URL.revokeObjectURL(url)}
+ if(bg)bg();V.busy=false;setStatus("idle");after()}
 function after(){if(V.call&&cur==="coach")listenLoop()}
-async function listenLoop(){if(!V.call||V.busy)return;const r=await record({auto:true,wave:"#wave"});if(!r){endCall();return}const x=await r.done;if(!V.call)return;
- if(!x.spoke){return listenLoop()}setStatus("thinking");try{const tx=await transcribe(x.blob);if(!tx)return listenLoop();await turn(tx)}catch(e){endCall()}}
+let fails=0;
+async function listenLoop(){if(!V.call||V.busy)return;const r=await record({auto:true,wave:"#wave"});if(!r){endCall();return}const x=await r.done;if(!V.call)return;if(!x.spoke||x.blob.size<1500)return listenLoop();
+ setStatus("thinking");try{const tx=await transcribe(x.blob);fails=0;if(!tx)return listenLoop();await turn(tx)}catch(e){if(++fails>=3){endCall();return}setTimeout(listenLoop,1500)}}
 function endCall(){V.call=false;V.rec&&V.rec.state==="recording"&&V.rec.stop();V.audio&&V.audio.pause();V.busy=false;stopMicTracks();setStatus("idle");$("#callBtn").textContent=t("callOn")}
 $("#callBtn").onclick=async()=>{if(V.call)return endCall();V.call=true;$("#callBtn").textContent=t("callOff");const g=msgs.length?"":"Hello! I'm Maya, your English coach. How was your day today?";
  if(g){msgs.push({role:"assistant",content:g});bubble("assistant",g);await speak(g)}else listenLoop()};
@@ -154,6 +158,24 @@ async function renderProg(){await sync();$("#pName").textContent=S.name;$("#pLvl
  const days=[...Array(7)].map((_,i)=>{const d=new Date(Date.now()-(6-i)*864e5).toISOString().slice(0,10);return S.hist.filter(h=>h.d===d).reduce((a,h)=>a+h.m,0)}),mx=Math.max(1,...days);$("#wk").innerHTML=days.map(v=>`<i style="height:${Math.max(4,v/mx*100)}%" title="${v}m"></i>`).join("");
  const B=[["🔥 7-Day Streak",(U.streak||0)>=7],["🎙 First Pitch",S.hist.length>0],["💬 100 Chats",S.hist.length>=100],["🔒 IELTS Pro",false]];$("#badges").innerHTML=B.map(b=>`<span class="chip" style="opacity:${b[1]?1:.5}">${b[0]}</span>`).join("");
  try{const l=await api("/api/leaderboard");$("#lb").innerHTML=l.length?l.map((x,i)=>`<div class="card row"><b>${i+1}</b><span>${x.name}</span><span>${x.xp} XP</span></div>`).join("")+`<p class="mu">Only real users</p>`:`<p class="mu">No XP recorded yet</p>`}catch(e){}}
+Object.assign(T,{listen:["Listen","শোনা"],write:["Write","লেখা"]});
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function runQuiz(kind,topic,box){const el=$(box),q=s=>el.querySelector(s);el.innerHTML="<p class='mu'>⏳ AI...</p>";let g;
+ try{g=await api("/api/ai/gen",{kind,level:S.cefr,topic})}catch(e){el.innerHTML="";return}
+ const qs=g.qs||[],A=[];let head="";
+ if(g.passage)head=kind==="reading"?`<div class="card">${esc(g.passage)}</div>`:`<div class="card"><button class="btn sm" id="qPlay">🔊 ${t("listen")}</button> <button class="btn ghost sm" id="qShow">Text</button><p class="hide" id="qTx">${esc(g.passage)}</p></div>`;
+ el.innerHTML=head+'<div id="qArea"></div>';if(q("#qPlay")){q("#qPlay").onclick=()=>speakOnly(g.passage);q("#qShow").onclick=()=>q("#qTx").classList.toggle("hide")}
+ const draw=async()=>{const i=A.length,a=q("#qArea");
+  if(i>=qs.length){try{const r=await api("/api/quiz/score",{qid:g.qid,answers:A});logMin(2);a.innerHTML=`<div class="card"><b>${r.score}/${r.total}</b></div>`+qs.map((x,k)=>{const ok=A[k]===r.review[k].a;return`<div class="card ${ok?"ok":""}"><b>${esc(x.q)}</b><p>${ok?"✓":"✗"} ${esc(x.o[r.review[k].a])}</p><p class="mu">${esc(r.review[k].why)}</p></div>`}).join("")}catch(e){}return}
+  const x=qs[i];a.innerHTML=`<div class="card"><b>${i+1}/${qs.length} ${esc(x.q)}</b><br><br>`+x.o.map((o,k)=>`<div class="chip" data-k="${k}" style="display:block">${esc(o)}</div>`).join("")+"</div>";
+  [...a.querySelectorAll(".chip")].forEach(c=>c.onclick=()=>{A.push(+c.dataset.k);draw()})};draw()}
+$("#vGen").onclick=async()=>{const tp=$("#vTopic").value.trim()||"daily life";try{const r=await api("/api/ai/gen",{kind:"vocab",level:S.cefr,topic:tp});let n=0;(r.words||[]).forEach(w=>{if(w.w&&!deck().some(c=>c.w.toLowerCase()===String(w.w).toLowerCase())){S.vocab.push({w:String(w.w),ph:w.ph||"",bn:w.bn||"",ex:w.ex||"",due:0,iv:0});n++}});save();showCard();toast("+"+n+" words");sync()}catch(e){}};
+$("#vQuizBtn").onclick=()=>runQuiz("quiz","vocabulary words: "+deck().slice(-10).map(c=>c.w).join(", "),"#vQuiz");
+$("#lGo").onclick=()=>runQuiz("listening",$("#lTopic").value.trim()||"daily life","#lBox");$("#rGo").onclick=()=>runQuiz("reading",$("#lTopic").value.trim()||"daily life","#lBox");
+$("#wTask").onclick=async()=>{try{const r=await api("/api/ai/gen",{kind:"task",level:S.cefr,topic:"daily life"});$("#wTaskTx").textContent=r.task;$("#wTaskTx").classList.remove("hide")}catch(e){}};
+$("#wCheck").onclick=async()=>{const x=$("#wIn").value.trim();if(!x)return;$("#wOut").innerHTML="<p class='mu'>⏳ AI...</p>";try{const r=await api("/api/ai/gen",{kind:"writing",level:S.cefr,text:x});logMin(2);
+ $("#wOut").innerHTML=`<div class="card"><b>Score ${esc(r.score)}/100</b> <span class="mu">(practice estimate)</span></div><div class="card ok"><b>Corrected</b><p>${esc(r.corrected)}</p></div><div class="card pro"><b>Improved</b><p>${esc(r.improved)}</p></div><div class="card"><p>${(r.issues||[]).map(esc).join("<br>")}</p><p>${esc(r.bn)}</p></div>`}catch(e){$("#wOut").innerHTML=""}};
+$("#bargeBtn").onclick=e=>{V.barge=!V.barge;e.target.style.borderColor=V.barge?"#22D3EE":"";toast(V.barge?"🎧 Headphones recommended / হেডফোন ব্যবহার করুন":"Interrupt off")};
 // ---- init ----
 $("#langBtn").onclick=()=>{S.lang=S.lang==="bn"?"en":"bn";save();i18n()};$("#syncBtn").onclick=()=>sync().then(()=>toast("Synced"));
 $("#inName").value=S.name||(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user?TG.initDataUnsafe.user.first_name:"");
