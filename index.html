@@ -1,11 +1,11 @@
 <!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sir English AI</title><link rel="stylesheet" href="style.css"><script src="https://telegram.org/js/telegram-web-app.js"></script></head><body>
 <div id="toast"></div>
-<header class="top"><div class="logo">SE</div><div><b>Sir English AI</b><small data-i="tag"></small></div><span class="sp"></span>
+<header class="top"><svg class="lg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="Sir English AI logo"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366F1"/><stop offset=".55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#EC4899"/></linearGradient><linearGradient id="lgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="18" fill="url(#lgA)"/><path d="M32 13 8 24l24 11 18-8.2V38h4V24L32 13Z" fill="url(#lgB)"/><path d="M17 33v9c0 3.2 6.7 7 15 7s15-3.800 15-7v-9l-15 6.800L17 33Z" fill="#fff" opacity=".95"/><circle cx="50" cy="44" r="3" fill="#FDE68A"/><path d="M50 38v6" stroke="#FDE68A" stroke-width="2" stroke-linecap="round"/></svg><div class="brand"><b>Sir English <em>AI</em></b><small data-i="tag"></small></div><span class="sp"></span>
 <button class="btn ghost sm" id="langBtn">EN/BN</button><button class="btn ghost sm" id="syncBtn">⟳ Sync</button></header>
 
 <section class="scr" id="s-onb">
- <div class="card" style="text-align:center"><div style="font-size:70px">🧕</div><h1 data-i="learn"></h1><p class="mu" data-i="learnbn"></p></div>
+ <div class="card" style="text-align:center"><svg style="width:96px;height:96px;filter:drop-shadow(0 8px 24px #8b5cf6aa)" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="Sir English AI logo"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366F1"/><stop offset=".55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#EC4899"/></linearGradient><linearGradient id="lgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="18" fill="url(#lgA)"/><path d="M32 13 8 24l24 11 18-8.2V38h4V24L32 13Z" fill="url(#lgB)"/><path d="M17 33v9c0 3.2 6.7 7 15 7s15-3.800 15-7v-9l-15 6.800L17 33Z" fill="#fff" opacity=".95"/><circle cx="50" cy="44" r="3" fill="#FDE68A"/><path d="M50 38v6" stroke="#FDE68A" stroke-width="2" stroke-linecap="round"/></svg><h1 data-i="learn"></h1><p class="mu" data-i="learnbn"></p></div>
  <div class="card">🎓 <span data-i="f1"></span></div><div class="card">🎙️ <span data-i="f2"></span></div><div class="card">📊 <span data-i="f3"></span></div>
  <button class="btn" id="startBtn" data-i="start"></button>
 </section>
@@ -24,8 +24,9 @@
 </section>
 
 <section class="scr" id="s-home">
- <div class="card row"><div><p class="mu" data-i="cefr"></p><h1 id="hCefr">A1</h1><p class="mu" id="hGoalTx"></p></div><div class="ring" id="hRing"><i id="hPct">0%</i></div></div>
- <div class="card row"><div>🔥 <b id="hStreak">0</b></div><div>⚡ <b id="hXp">0</b> XP</div><div>⏱ <b id="hMin">0</b> min</div></div>
+ <div class="card row hero"><div><p class="mu" data-i="cefr"></p><h1 id="hCefr">A1</h1><p class="mu" id="hGoalTx"></p></div><div class="ring" id="hRing"><i id="hPct">0%</i></div></div>
+ <div class="stat"><div>🔥<b id="hStreak">0</b>Streak</div><div>⚡<b id="hXp">0</b>XP</div><div>⏱<b id="hMin">0</b>min</div></div>
+ <div class="card dw" id="dailyWord"></div>
  <div class="card"><h2>Coach Maya ✔</h2><p id="hHi"></p><br><button class="btn" id="talkMaya" data-i="talk"></button></div>
  <h2 data-i="plan"></h2><div id="plan"></div>
  <h2 data-i="quick"></h2><div class="grid" id="quick"></div>
@@ -93,5 +94,41 @@
 <h2>Memory Teacher • স্মৃতি</h2><p class="mu">Maya remembers only what you add here. Turn off or delete anytime. • আপনি যা যোগ করবেন শুধু তাই মায়া মনে রাখবে।</p>
 <div class="row"><button class="btn ghost" id="memToggle"></button><button class="btn ghost" id="memClear">Clear all • সব মুছুন</button></div>
 <div class="row" style="margin-top:8px"><input id="memIn" maxlength="150" placeholder="e.g. I'm preparing for IELTS"><button class="btn sm" id="memAdd" style="flex:0">+</button></div><div id="memList"></div></section>
+<section class="scr" id="s-studio">
+ <h1>🎛️ Studio <span class="tag">NEW</span></h1><p class="mu">ভয়েস • ছবি • PDF বিশ্লেষণ — Voice • Picture • PDF Analysis</p>
+ <div class="tabs" id="stTabs"><button data-t="voice" class="on">🎙 Voice</button><button data-t="pic">🖼 Picture</button><button data-t="pdf">📄 PDF / Text</button></div>
+
+ <div id="st-voice">
+  <div class="card"><b>🎙 Voice Analysis • ভয়েস বিশ্লেষণ</b><p class="mu">রেকর্ড করুন বা অডিও ফাইল দিন। Maya transcript, grammar, fluency ও উচ্চারণ-টিপস দেবে।</p>
+  <div class="wave" id="stWave"></div><button class="btn" id="stRec">🎙 Tap to Record • রেকর্ড শুরু</button>
+  <p class="mu" style="text-align:center;margin:8px 0">অথবা • or</p>
+  <div class="drop" id="stAudioDrop"><big>🎧</big>Audio file (mp3, m4a, wav, ogg)</div><input type="file" id="stAudioIn" class="hide" accept="audio/*"></div>
+  <div id="stVoiceOut"></div>
+ </div>
+
+ <div id="st-pic" class="hide">
+  <div class="card"><b>🖼 Picture Analysis • ছবি বিশ্লেষণ</b><p class="mu">ছবি তুলুন বা গ্যালারি থেকে দিন। লেখা পড়া, বর্ণনা, নতুন শব্দ ও কুইজ।</p>
+  <div class="row"><button class="btn cyan" id="stCam">📷 Camera</button><button class="btn ghost" id="stGal">🖼 Gallery</button></div>
+  <input type="file" id="stCamIn" class="hide" accept="image/*" capture="environment"><input type="file" id="stGalIn" class="hide" accept="image/*">
+  <img id="stPrev" class="prev hide" alt="">
+  <div class="acts hide" id="stPicActs">
+   <button class="btn sm" data-pa="read">📖 Read text • লেখা পড়ো</button><button class="btn sm" data-pa="describe">🗣 Describe in English</button>
+   <button class="btn sm" data-pa="words">📚 Vocabulary from image</button><button class="btn sm" data-pa="translate">🇧🇩 বাংলায় অনুবাদ</button>
+   <button class="btn sm" data-pa="homework">✏️ Homework help</button><button class="btn sm" data-pa="speak">🎤 Speaking task</button></div></div>
+  <div id="stPicOut"></div>
+ </div>
+
+ <div id="st-pdf" class="hide">
+  <div class="card"><b>📄 PDF / Text Analysis • ডকুমেন্ট বিশ্লেষণ</b><p class="mu">PDF, TXT, MD, CSV দিন (selectable-text PDF)। সারাংশ, কঠিন শব্দ, কুইজ, প্রশ্ন-উত্তর।</p>
+  <div class="drop" id="stPdfDrop"><big>📄</big>Tap to choose a file • ফাইল বাছুন</div><input type="file" id="stPdfIn" class="hide" accept=".pdf,.txt,.md,.csv,.json">
+  <p class="mu" id="stPdfName" style="text-align:center"></p>
+  <div class="acts hide" id="stPdfActs">
+   <button class="btn sm" data-fa="summary">📝 Summary • সারাংশ</button><button class="btn sm" data-fa="words">📚 Key words</button>
+   <button class="btn sm" data-fa="quiz">🧠 Quiz me</button><button class="btn sm" data-fa="simplify">🪄 Simplify • সহজ করো</button>
+   <button class="btn sm" data-fa="bn">🇧🇩 বাংলা অনুবাদ</button><button class="btn sm" data-fa="grammar">✍️ Grammar notes</button></div>
+  <div class="row hide" id="stAsk"><input id="stQ" placeholder="Ask about this file... • প্রশ্ন করুন"><button class="btn sm" id="stQBtn" style="flex:0">➤</button></div></div>
+  <div id="stPdfOut"></div>
+ </div>
+</section>
 <nav id="nav"></nav>
 <script src="app.js"></script></body></html>
