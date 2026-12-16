@@ -41,10 +41,10 @@ const SCR={home:"s-home",studio:"s-studio",tools:"s-tools",coach:"s-coach",gramm
 let cur="home";
 function go(n){if(!S.done&&!["onb","pers","place"].includes(n))return;if(V.call&&n!=="coach")endCall();cur=n;$$(".scr").forEach(s=>s.classList.remove("on"));
  const id=SCR[n]||"s-"+n;$("#"+id).classList.add("on");$("#nav").style.display=S.done?"flex":"none";$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.n===n));
- if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();if(n==="academy")renderAcademy();if(n==="exam")renderExam();if(n==="lab")renderLab();if(n==="studio")renderStudio();if(n==="tools")renderTools();if(n==="path")renderPath();if(n==="skills")renderSkills();window.scrollTo(0,0)}
+ if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();if(n==="academy")renderAcademy();if(n==="exam")renderExam();if(n==="lab")renderLab();if(n==="studio")renderStudio();if(n==="tools")renderTools();if(n==="path")renderPath();if(n==="skills")renderSkills();if(n==="mission")renderMission();if(n==="accent")renderAccent();window.scrollTo(0,0)}
 function buildNav(){$("#nav").innerHTML=NAV.map(([n,i,k])=>`<button data-n="${n}" class="${n===cur?"on":""}"><span>${i}</span>${t(k)}</button>`).join("");$$("#nav button").forEach(b=>b.onclick=()=>go(b.dataset.n))}
 let U={xp:0,minutes:0,streak:0,rank:"-",cefr:S.cefr};
-async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona,lessons:S.lessons,exams:S.exams,mem:S.mem,memOn:S.memOn,mode:S.mode,roadmap:S.roadmap,notes:S.notes,path:S.path,calls:S.calls,sp:S.sp}});renderHome()}catch(e){}}
+async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona,lessons:S.lessons,exams:S.exams,mem:S.mem,memOn:S.memOn,mode:S.mode,roadmap:S.roadmap,notes:S.notes,path:S.path,calls:S.calls,sp:S.sp,acc:S.acc,ms:S.ms}});renderHome()}catch(e){}}
 // ---- onboarding ----
 const GOALS=[["Job & Career","চাকরি ও ক্যারিয়ার"],["Speaking Fluently","সাবলীলভাবে কথা বলা"],["Exam Preparation","পরীক্ষার প্রস্তুতি"],["Daily Conversation","দৈনন্দিন কথোপকথন"]];
 function chips(el,items,key,fmt){$(el).innerHTML=items.map(i=>`<span class="chip ${S[key]==i[0]?"sel":""}" data-v="${i[0]}">${fmt(i)}</span>`).join("");$$(el+" .chip").forEach(c=>c.onclick=()=>{S[key]=isNaN(c.dataset.v)?c.dataset.v:+c.dataset.v;save();chips(el,items,key,fmt)})}
@@ -99,7 +99,7 @@ async function record(o){ // o:{auto,wave,onStop}
  rec.start();setStatus("listening");return{rec,done}}
 async function transcribe(blob){const ext=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";const f=new FormData();f.append("file",blob,"a."+ext);return(await api("/api/ai/transcribe",f)).text}
 async function turn(text,hid){if(!hid){bubble("user",text);lines.push(text);if(CU)CU.turns++}msgs.push({role:"user",content:text});setStatus("thinking");
- try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr,memory:S.memOn?S.mem:[],call:!!V.call});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);note(r);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
+ try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr,memory:S.memOn?S.mem:[],call:!!V.call,mission:MSN});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);note(r);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
 function watchBarge(){let stop=false,iv;getMic().then(st=>{if(stop)return;const ctx=V.ctx||(V.ctx=new(window.AudioContext||window.webkitAudioContext)());const an=ctx.createAnalyser();an.fftSize=256;ctx.createMediaStreamSource(st).connect(an);const b=new Uint8Array(256);let n=0;
  iv=setInterval(()=>{an.getByteTimeDomainData(b);let s=0;for(const v of b)s+=(v-128)**2;n=Math.sqrt(s/256)>22?n+1:0;if(n>=3){V.stopFlag=true;if(V.audio){V.audio.pause();V.audio.dispatchEvent(new Event("ended"))}clearInterval(iv)}},100)}).catch(()=>{});return()=>{stop=true;clearInterval(iv)}}
 async function speak(text){if(V.muted){setStatus("idle");return after()}V.busy=true;V.stopFlag=false;const bg=V.barge&&V.call?watchBarge():null;if(!bg)stopMicTracks();setStatus("speaking");
@@ -387,7 +387,7 @@ async function startCall(){
  V.call=true;V.busy=false;CU={t0:Date.now(),turns:0,mute:false,help:false,repeat:false,open:true,iv:0};
  $("#callUI").classList.remove("hide");$("#cuAI").textContent="";$("#cuMe").textContent="";$("#cuHint").textContent=t("callHint");$("#cuMute").classList.remove("on");$("#cuTime").textContent="00:00";
  $("#callBtn").textContent=t("callOff");CU.iv=setInterval(()=>{if(CU)$("#cuTime").textContent=fmt(Math.floor((Date.now()-CU.t0)/1000))},1000);
- const g=msgs.length?`Welcome back${S.name?", "+S.name:""}! Let's keep going. What would you like to talk about?`:`Hello${S.name?" "+S.name:""}! I'm Maya, your English teacher. I'm really happy to talk with you. How are you feeling today?`;
+ const g=MSN&&MS_OPEN[MSN]?MS_OPEN[MSN]:msgs.length?`Welcome back${S.name?", "+S.name:""}! Let's keep going. What would you like to talk about?`:`Hello${S.name?" "+S.name:""}! I'm Maya, your English teacher. I'm really happy to talk with you. How are you feeling today?`;
  msgs.push({role:"assistant",content:g});bubble("assistant",g);await speak(g)}
 $("#callBtn").onclick=()=>V.call?endCall():startCall();
 $("#cuEnd").onclick=()=>endCall();
@@ -397,11 +397,11 @@ $("#cuRepeat").onclick=()=>{if(!CU)return;if(V.busy)return toast("…");CU.repea
 $("#cuSlow").onclick=e=>{V.speed=V.speed<1?1:.8;e.currentTarget.classList.toggle("on",V.speed<1);if(V.audio)V.audio.playbackRate=V.speed};
 $("#cuCap").onclick=()=>{$("#cuAI").classList.toggle("hide");$("#cuMe").classList.toggle("hide")};
 $("#orb").onclick=()=>{if(V.busy&&V.call){V.stopFlag=true;if(V.audio){V.audio.pause();V.audio.dispatchEvent(new Event("ended"))}}};
-async function callClose(){if(!CU||!CU.open)return;const c=CU;c.open=false;clearInterval(c.iv);$("#callUI").classList.add("hide");CU=null;
+async function callClose(){if(!CU||!CU.open)return;const c=CU;const mm=MSN;MSN="";c.open=false;clearInterval(c.iv);$("#callUI").classList.add("hide");CU=null;
  const mins=Math.max(1,Math.round((Date.now()-c.t0)/60000));if(c.turns<2)return;S.calls=(S.calls||0)+1;save();logMin(mins);
  const tr=msgs.slice(-24).map(m=>(m.role==="user"?"Student: ":"Maya: ")+m.content).join("\n"),box=$("#callRepBox");
  $("#callRep").classList.remove("hide");box.innerHTML='<p class="mu"><span class="spin">⏳</span> Maya is preparing your call report... </p>';
- try{const r=await api("/api/ai/gen",{kind:"callsum",level:S.cefr,transcript:tr,minutes:mins});const fx=(r.fixes||[]).filter(f=>f&&f.better),ws=(r.words||[]).filter(w=>w&&w.w);
+ try{const r=await api("/api/ai/gen",{kind:"callsum",level:S.cefr,transcript:tr,minutes:mins,mission:mm});if(mm)msRecord(mm,+r.score);const fx=(r.fixes||[]).filter(f=>f&&f.better),ws=(r.words||[]).filter(w=>w&&w.w);
   box.innerHTML=`<div class="row" style="margin-bottom:8px"><b>📞 Call Report • ${fmt(mins*60)}</b><button class="btn ghost sm" id="crX" style="flex:0">✕</button></div><div class="card"><h1>${esc(r.score)}<small class="mu">/100</small></h1><div class="meter"><i style="width:${Math.min(100,+r.score||0)}%"></i></div><p>${esc(r.summary)}</p><p class="mu">Practice estimate • transcript-based</p></div>`+
   ((r.strengths||[]).length?`<div class="card ok"><b>💪 Strengths</b>${r.strengths.map(x=>`<p>• ${esc(x)}</p>`).join("")}</div>`:"")+
   (fx.length?`<div class="card"><b>✏️ Fix these</b>${fx.map((f,i)=>`<p class="bad">${esc(f.said)}</p><p style="color:#34D399">✓ ${esc(f.better)} <button class="btn ghost sm" data-fs="${i}">🔊</button></p>`).join("")}</div>`:"")+
@@ -481,5 +481,69 @@ trLbl();
 window.addEventListener("online",()=>toast(S.lang==="bn"?"অনলাইন ✓":"Back online ✓"));
 window.addEventListener("offline",()=>toast(S.lang==="bn"?"ইন্টারনেট নেই":"You are offline"));
 window.addEventListener("unhandledrejection",e=>e.preventDefault());
+
+// ================= v5: Accent Doctor + Mission Mode =================
+S.acc=S.acc||{};S.ms=S.ms||{};let MSN="";
+Object.assign(T,{mission:["Mission","মিশন"],accent:["Accent","অ্যাকসেন্ট"]});
+NAV.push(["mission","🎯","mission"],["accent","🗣️","accent"]);
+Object.assign(SCR,{mission:"s-mission",accent:"s-accent"});
+QUICK.push(["🎯","Mission","mission"],["🗣","Accent","accent"]);
+["mission","accent"].forEach(k=>{if(!$("#s-"+k)){const d=document.createElement("div");d.className="scr";d.id="s-"+k;document.body.appendChild(d)}});
+
+// ---- Accent Doctor (transcript-based minimal-pair drills) ----
+const ACC=[
+["v_b","V ↔ B","ভ/ব",[["very","berry"],["vest","best"],["van","ban"],["vote","boat"],["vowel","bowel"]],"V: নিচের ঠোঁট উপরের দাঁতে হালকা ছুঁয়ে বাতাস ছাড়ুন, কম্পন হবে। B: দুই ঠোঁট বন্ধ করে ফাটিয়ে ছাড়ুন। “ভ”-এর মতো ঠোঁট ফোলাবেন না।"],
+["w_v","W ↔ V","ওয়/ভ",[["west","vest"],["wine","vine"],["worse","verse"],["wet","vet"],["wail","veil"]],"W: দুই ঠোঁট গোল করে “উ”-র মতো শুরু করুন, দাঁত লাগবে না। V: দাঁত-ঠোঁট ছুঁতে হবে।"],
+["th_t","TH ↔ T","থ/ট",[["three","tree"],["thank","tank"],["thin","tin"],["thick","tick"],["path","pat"]],"TH (think): জিভের ডগা উপরের-নিচের দাঁতের মাঝে হালকা রেখে বাতাস ছাড়ুন। জিভ দাঁতের গোড়ায় ঠেকালে “ট/ত” হয়ে যায়।"],
+["th_d","TH ↔ D","দ/ড",[["they","day"],["than","dan"],["then","den"],["though","dough"]],"TH (they): জিভ দাঁতের মাঝে রেখে গলায় কম্পন দিন। জিভ ঠেকিয়ে “দ/ড” করবেন না।"],
+["s_sh","S ↔ SH","স/শ",[["sip","ship"],["see","she"],["sock","shock"],["seat","sheet"],["sell","shell"]],"S: দাঁত প্রায় বন্ধ, জিভ সামনে, ফুস শব্দ। SH: ঠোঁট একটু গোল, জিভ পিছনে, ভারী ও টানা শব্দ।"],
+["vow_i","Short I ↔ Long EE","ই/ঈ",[["ship","sheep"],["sit","seat"],["live","leave"],["fill","feel"],["bit","beat"]],"ship (ছোট, শিথিল “ই”) আর sheep (লম্বা, টানা “ঈ”)। লম্বা স্বরে ঠোঁট টেনে সময় দিন।"],
+["vow_u","Short U ↔ Long OO","উ/ঊ",[["full","fool"],["pull","pool"],["soot","suit"],["look","luke"]],"full (ছোট “উ”) আর fool (লম্বা “ঊ”)। লম্বা স্বরে ঠোঁট গোল করে টানুন।"],
+["f_p","F ↔ P","ফ/প",[["fan","pan"],["fast","past"],["fine","pine"],["fall","paul"],["fear","peer"]],"F: নিচের ঠোঁট উপরের দাঁতে ছুঁয়ে বাতাস ছাড়ুন। P: দুই ঠোঁট মিলিয়ে ফাটান। “ফ”-এর মতো ঠোঁট ফোলাবেন না।"],
+["a_o","A ↔ O ↔ U","অ্যা/অ/আ",[["hat","hot"],["cat","cut"],["bag","bug"],["bad","bud"]],"a (cat) = অ্যা, মুখ চওড়া। o (hot) = অ, মুখ গোল। u (cut) = ছোট আ, মুখ শিথিল।"]];
+const CLUS=["school","speak","station","small","study","sport"];
+let accSel="v_b",accCur=null,accP=null,accN=0;
+const accPair=id=>ACC.find(x=>x[0]===id)||ACC[0];
+function accStop(){if(accP){try{accP.rec.onstop=null;if(accP.rec.state==="recording")accP.rec.stop()}catch(e){}accP=null;stopMicTracks()}}
+function accStat(){return Object.entries(S.acc).map(([id,v])=>({id,ok:v.ok||0,bad:v.bad||0,c:v.c||{}})).filter(x=>x.ok+x.bad>=2&&x.bad>0).sort((a,b)=>b.bad/(b.ok+b.bad)-a.bad/(a.ok+a.bad)||b.bad-a.bad).slice(0,5)}
+function renderAccent(){accStop();const el=$("#s-accent"),wk=accStat();
+ el.innerHTML=`<h1>🗣️ Accent Doctor</h1><p class="mu">বাংলাভাষীদের পরিচিত উচ্চারণ ভুল ধরুন • Fix common Bengali-speaker sound mix-ups</p>`+
+ `<div class="card"><b>🎯 Your top weak sounds • আপনার দুর্বল সাউন্ড</b>`+(wk.length?wk.map(x=>{const p=accPair(x.id),tc=Object.entries(x.c).sort((a,b)=>b[1]-a[1])[0];
+  return`<div class="row" style="margin-top:8px"><div><b>${esc(p[1])}</b> <span class="mu">${x.bad}/${x.ok+x.bad} wrong</span>${tc?`<br><span class="mu">${esc(tc[0].split("→")[0])} → heard “${esc(tc[0].split("→")[1])}”</span>`:""}</div><button class="btn ghost sm" data-ad="${esc(x.id)}" style="flex:0">Drill</button></div>`}).join(""):`<p class="mu">ড্রিল করুন, দুর্বল সাউন্ড এখানে দেখা যাবে • Do a few drills to see your weak sounds.</p>`)+`</div>`+
+ `<div class="card"><b>Pick a sound • সাউন্ড বাছুন</b><div id="accChips"></div></div><div id="accDrill"></div>`+
+ `<div class="card"><b>sk / sp / st শব্দের শুরু • Initial clusters</b><p class="mu">s-এর আগে “ই/এ” যোগ করবেন না: school = স্কুল (ইসকুল নয়)। • Don't add a vowel before s.</p><div>${CLUS.map(w=>`<button class="btn ghost sm" data-cl="${w}">🔊 ${w}</button>`).join(" ")}</div></div>`+
+ `<p class="mu">Transcript-based: Maya checks which word Whisper heard. It is not phoneme-level scoring. • ট্রান্সক্রিপ্ট-ভিত্তিক অনুমান।</p>`;
+ skRow("#accChips",ACC.map(x=>[x[0],x[1]]),accSel,v=>{accSel=v;accCur=null;renderAccent()});
+ $$("#s-accent [data-ad]").forEach(b=>b.onclick=()=>{accSel=b.dataset.ad;accCur=null;renderAccent();$("#accDrill").scrollIntoView()});
+ $$("#s-accent [data-cl]").forEach(b=>b.onclick=()=>speakOnly(b.dataset.cl));
+ accDraw()}
+function accPick(){const p=accPair(accSel),w=p[3][Math.floor(Math.random()*p[3].length)],s=Math.round(Math.random());accCur={id:p[0],t:w[s],o:w[1-s]}}
+function accDraw(){accStop();if(!accCur||accCur.id!==accSel)accPick();const p=accPair(accSel),c=accCur;
+ $("#accDrill").innerHTML=`<div class="card"><b>${esc(p[1])} • ${esc(p[2])}</b><p>${esc(p[4])}</p></div><div class="card" style="text-align:center"><p class="mu">Read aloud • জোরে বলুন</p><h1>I said “${esc(c.t)}”.</h1><div class="wave" id="accWave"></div><div class="row"><button class="btn ghost" id="accHear">🔊 Listen</button><button class="btn" id="accRec">🎙 Record</button></div><br><button class="btn ghost sm" id="accNext">Next word ›</button><div id="accRes"></div></div>`;
+ wv("#accWave");$("#accHear").onclick=()=>speakOnly(c.t);$("#accRec").onclick=accRec;$("#accNext").onclick=()=>{accPick();accDraw()}}
+async function accRec(){const b=$("#accRec");if(!accP){accP=await record({auto:false,wave:"#accWave"});if(!accP)return;b.textContent="⏹ Stop";return}
+ const p=accP;accP=null;if(p.rec.state==="recording")p.rec.stop();const x=await p.done;stopMicTracks();b.textContent="🎙 Record";
+ if(x.blob.size<1500){$("#accRes").innerHTML="<p class='mu'>স্পষ্ট শোনা যায়নি, আবার বলুন • Too short, try again.</p>";return}
+ $("#accRes").innerHTML="<p class='mu'>⏳</p>";
+ try{const tx=await transcribe(x.blob);if(!tx||junk(tx)){$("#accRes").innerHTML="<p class='mu'>কিছু শোনা যায়নি • Nothing heard, try again.</p>";return}accEval(tx)}catch(e){$("#accRes").innerHTML=""}}
+function accEval(tx){const c=accCur,tk=norm(tx),hT=tk.includes(c.t),hO=tk.includes(c.o),a=S.acc[c.id]=S.acc[c.id]||{ok:0,bad:0,c:{}};let h;
+ if(hT){a.ok++;h=`<div class="card ok"><b>✅ Clear! সঠিক</b><p>Maya heard “${esc(c.t)}”.</p></div>`}
+ else if(hO){a.bad++;const k=c.t+"→"+c.o;a.c[k]=(a.c[k]||0)+1;h=`<div class="card"><b>⚠ Maya heard “${esc(c.o)}” instead of “${esc(c.t)}”</b><p class="mu">টিপ উপরে দেখুন, ধীরে বলে আবার চেষ্টা করুন।</p></div>`}
+ else h=`<div class="card"><b>🤔 Not clear</b><p class="mu">Maya heard: ${esc(tx)}</p><p class="mu">আবার চেষ্টা করুন। (এটা গণনায় ধরা হয়নি)</p></div>`;
+ save();if(hT||hO){accN++;if(accN%5===0){logMin(1);sync()}}$("#accRes").innerHTML=h}
+
+// ---- Mission Mode (reuses Live Call + call report) ----
+const MSNS=[["visa_us","🇺🇸","F-1 Student Visa (USA)","ইউএসএ স্টুডেন্ট ভিসা ইন্টারভিউ","B1"],["visa_uk","🇬🇧","UK Student Visa","ইউকে স্টুডেন্ট ভিসা ইন্টারভিউ","B1"],["visa_ca","🇨🇦","Canada Study Permit","কানাডা স্টাডি পারমিট ইন্টারভিউ","B1"],["visa_au","🇦🇺","Australia Student Visa (GTE)","অস্ট্রেলিয়া স্টুডেন্ট ভিসা ইন্টারভিউ","B1"],
+["ielts1","🎓","IELTS Speaking Part 1","আইইএলটিএস পার্ট ১","A2"],["ielts2","🎓","IELTS Part 2 (Cue Card)","আইইএলটিএস পার্ট ২","B1"],["ielts3","🎓","IELTS Part 3 (Discussion)","আইইএলটিএস পার্ট ৩","B2"],
+["job_abroad","💼","Job Interview Abroad","বিদেশে চাকরির ইন্টারভিউ","B1"],["workplace","🏢","Workplace Conversation","কাজের জায়গার কথোপকথন","A2"],["bank","🏦","At the Bank","ব্যাংকে","A1"],["hospital","🏥","At the Hospital","হাসপাতালে","A1"],["airport","✈️","At the Airport","এয়ারপোর্টে","A1"]];
+const MS_OPEN={visa_us:"Good morning. Please step forward. Which university will you attend, and what will you study?",visa_uk:"Good morning. Please take a seat. Tell me which course you have chosen and why you chose this university.",visa_ca:"Hello. Please come in. What program will you study in Canada, and why Canada?",visa_au:"Good morning. Please tell me about the course you plan to study in Australia and why you chose it.",
+ielts1:"Good morning. My name is Maya and I will be your examiner. Can you tell me your full name, please?",ielts2:"Now I am going to give you a topic. Describe a person who has helped you a lot. You should say who this person is, how you know them, what they did, and explain why it was important. You have one to two minutes. Please begin when you are ready.",ielts3:"Let's talk about education. Why do you think some people choose to study abroad?",
+job_abroad:"Thank you for coming in. Please start by telling me a little about yourself and your work experience.",workplace:"Good morning! Quick check-in before we start. What are you working on today?",bank:"Good afternoon. Welcome to the bank. How can I help you today?",hospital:"Good morning. Welcome to the clinic. What brings you in today?",airport:"Good morning. Welcome to the check-in desk. May I see your passport and ticket, please?"};
+function msRecord(id,sc){const h=S.ms[id]||{};S.ms[id]={n:(h.n||0)+1,best:Math.max(h.best||0,Math.round(sc)||0)};save();sync()}
+function renderMission(){$("#s-mission").innerHTML=`<div class="card hero"><h1>🎯 Mission Mode</h1><p>Maya plays the real interviewer and pushes you. You get a report at the end. • মায়া আসল ইন্টারভিউয়ারের মতো চাপ দেবে, শেষে রিপোর্ট পাবেন।</p></div><p class="mu">⚠ Practice only: not real visa or exam advice, no guarantee. • শুধু অনুশীলন, আসল ভিসা/পরীক্ষার ফলের নিশ্চয়তা নয়।</p><div id="msList"></div>`;
+ $("#msList").innerHTML=MSNS.map(m=>{const h=S.ms[m[0]]||{};return`<div class="card row" data-m="${m[0]}"><div style="flex:0 0 auto;font-size:26px">${m[1]}</div><div><b>${esc(m[2])}</b><br><span class="mu">${esc(m[3])} • ${m[4]}+${h.n?` • ${h.n}× • best ${h.best}/100`:""}</span></div><span style="flex:0">🎙</span></div>`}).join("");
+ $$("#msList [data-m]").forEach(c=>c.onclick=()=>startMission(c.dataset.m))}
+async function startMission(id){if(V.call||V.busy)return toast("…");MSN=id;msgs=[];lines=[];$("#chatbox").innerHTML="";$("#repBox").classList.add("hide");go("coach");await startCall();if(!V.call)MSN=""}
+
 // ---- start (kept last so every module is initialised) ----
 i18n();cleanTree();go(S.done?"home":"onb");if(S.done)sync();
