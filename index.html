@@ -1,56 +1,85 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#070a18">
-<meta name="color-scheme" content="dark">
-<title>Sir English AI</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-</head>
-<body>
-<div id="app">
-  <header id="top">
-    <div class="logo" aria-hidden="true">S</div>
-    <div class="brand"><b>Sir English AI</b><span data-en="Your AI English academy" data-bn="আপনার AI ইংরেজি একাডেমি">Your AI English academy</span></div>
-    <button id="status" class="status wait" type="button" aria-live="polite"><i></i><span>…</span></button>
-    <button id="langbtn" class="langbtn" type="button" aria-label="Language">বাংলা</button>
-  </header>
+<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sir English AI</title><link rel="stylesheet" href="style.css"><script src="https://telegram.org/js/telegram-web-app.js"></script></head><body>
+<div id="toast"></div>
+<header class="top"><div class="logo">SE</div><div><b>Sir English AI</b><small data-i="tag"></small></div><span class="sp"></span>
+<button class="btn ghost sm" id="langBtn">EN/BN</button><button class="btn ghost sm" id="syncBtn">⟳ Sync</button></header>
 
-  <main id="view" aria-live="polite">
-    <div class="splash"><div class="logo">S</div><div class="spin-box"><span class="spin"></span><span data-en="Starting…" data-bn="শুরু হচ্ছে…">Starting…</span></div></div>
-  </main>
+<section class="scr" id="s-onb">
+ <div class="card" style="text-align:center"><div style="font-size:70px">🧕</div><h1 data-i="learn"></h1><p class="mu" data-i="learnbn"></p></div>
+ <div class="card">🎓 <span data-i="f1"></span></div><div class="card">🎙️ <span data-i="f2"></span></div><div class="card">📊 <span data-i="f3"></span></div>
+ <button class="btn" id="startBtn" data-i="start"></button>
+</section>
+<section class="scr" id="s-pers">
+ <h1 data-i="pers"></h1>
+ <p class="mu" data-i="name"></p><input id="inName" maxlength="30">
+ <h2 data-i="goal"></h2><div id="goals"></div>
+ <h2 data-i="daily"></h2><div id="mins"></div>
+ <h2 data-i="ulang"></h2><div id="langs"></div>
+ <br><button class="btn" id="contBtn" data-i="cont"></button>
+</section>
+<section class="scr" id="s-place">
+ <h1 data-i="place"></h1><p class="mu" data-i="placeNote"></p>
+ <div id="qBox" class="card"></div><div class="bar"><i id="qBar" style="width:0"></i></div>
+ <br><button class="btn ghost" id="skipPlace" data-i="skip"></button>
+</section>
 
-  <nav id="nav" aria-label="Main">
-    <button type="button" data-nav="home">
-      <svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
-      <span data-en="Home" data-bn="হোম">Home</span>
-    </button>
-    <button type="button" data-nav="maya">
-      <svg class="i" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
-      <span data-en="Maya" data-bn="মায়া">Maya</span>
-    </button>
-    <button type="button" data-nav="learn">
-      <svg class="i" viewBox="0 0 24 24"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg>
-      <span data-en="Learn" data-bn="শিখুন">Learn</span>
-    </button>
-    <button type="button" data-nav="practice">
-      <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
-      <span data-en="Practice" data-bn="অনুশীলন">Practice</span>
-    </button>
-    <button type="button" data-nav="me">
-      <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-      <span data-en="Me" data-bn="আমি">Me</span>
-    </button>
-  </nav>
-</div>
-<div id="toasts" role="status" aria-live="polite"></div>
-<div id="modal"></div>
-<noscript><p style="padding:24px;color:#fff">Please enable JavaScript to use Sir English AI.</p></noscript>
-<script src="app.js"></script>
-</body>
-</html>
+<section class="scr" id="s-home">
+ <div class="card row"><div><p class="mu" data-i="cefr"></p><h1 id="hCefr">A1</h1><p class="mu" id="hGoalTx"></p></div><div class="ring" id="hRing"><i id="hPct">0%</i></div></div>
+ <div class="card row"><div>🔥 <b id="hStreak">0</b></div><div>⚡ <b id="hXp">0</b> XP</div><div>⏱ <b id="hMin">0</b> min</div></div>
+ <div class="card"><h2>Coach Maya ✔</h2><p id="hHi"></p><br><button class="btn" id="talkMaya" data-i="talk"></button></div>
+ <h2 data-i="plan"></h2><div id="plan"></div>
+ <h2 data-i="quick"></h2><div class="grid" id="quick"></div>
+</section>
+
+<section class="scr" id="s-coach">
+ <div class="card"><b>Coach Maya ✔ — AI Voice Teacher</b><p class="mu" data-i="turnNote"></p><p class="mu" id="status">●</p></div>
+ <div id="chips"></div><div class="card" id="chatbox"></div>
+ <p class="mu" data-i="echo"></p>
+ <div class="wave" id="wave"></div>
+ <button class="mic" id="mic">🎙️</button><p class="mu" style="text-align:center" data-i="hold"></p>
+ <div class="row"><button class="btn ghost sm" id="callBtn" data-i="callOn"></button><button class="btn ghost sm" id="handsBtn" data-i="hands"></button><button class="btn ghost sm" id="muteBtn" data-i="mute"></button><button class="btn danger sm" id="stopBtn" data-i="stop"></button></div>
+ <div class="row" style="margin-top:8px"><button class="chip" data-sp="0.75">0.75x</button><button class="chip sel" data-sp="1">1x</button><button class="chip" data-sp="1.25">1.25x</button></div>
+ <div class="row" style="margin-top:8px"><input id="msgIn" placeholder="Message Maya..."><button class="btn sm" id="sendBtn" style="flex:0">➤</button></div>
+ <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="hintBtn" data-i="hint"></button><button class="btn ghost sm" id="clearBtn" data-i="clear"></button><button class="btn sm" id="repBtn" data-i="report"></button></div>
+ <div class="card hide" id="repBox"></div>
+</section>
+
+<section class="scr" id="s-grammar">
+ <h1>Grammar Fix ✨</h1><p class="mu">ভুল বাক্য ঠিক করুন</p>
+ <textarea id="gIn" rows="3" placeholder="I did not knew where he live yesterday."></textarea><br><br><button class="btn" id="gBtn" data-i="check"></button>
+ <p class="mu" id="gSt"></p><div id="gOut"></div>
+</section>
+
+<section class="scr" id="s-vocab">
+ <h1>Vocabulary</h1><p class="mu">ফ্ল্যাশকার্ড • মনে রাখুন সহজে</p>
+ <div class="card row"><div><b data-i="mastery"></b> <span id="vMast">0%</span></div><div id="vCount"></div></div>
+ <div class="card flash" id="flash"></div>
+ <div class="row"><button class="btn ghost" id="vListen" data-i="listen"></button><button class="btn ghost" id="vFlip" data-i="flip"></button></div>
+ <div class="row" style="margin-top:8px"><button class="btn danger" data-g="0">Again</button><button class="btn ghost" data-g="1">Hard</button><button class="btn" data-g="2">Good</button><button class="btn ghost" data-g="3">Easy</button></div>
+ <p class="mu" id="vNext"></p>
+ <h2 data-i="addWord"></h2><div class="row"><input id="wW" placeholder="Word"><input id="wB" placeholder="বাংলা অর্থ"></div><br><button class="btn ghost" id="wAdd" data-i="add"></button>
+</section>
+
+<section class="scr" id="s-role">
+ <h1 id="rHi"></h1><div class="card row"><div>⚡ <b id="rXp">0</b> XP</div><div id="rLv"></div><div>⏱ <b id="rMin">0</b></div></div>
+ <h2 data-i="chooseRole"></h2><div id="roles"></div>
+</section>
+
+<section class="scr" id="s-pitch">
+ <div class="card"><p class="mu">Your Question</p><b id="pQ">Tell me about yourself and why you are a good fit for this role.</b><p class="mu">টিপস: ৩-৪টি বাক্যে নিজের সম্পর্কে বলুন।</p></div>
+ <div class="big" id="pTime">00:00</div><p class="mu" style="text-align:center" id="pSt">/ 01:00</p><div class="wave" id="pWave"></div>
+ <div class="row"><button class="btn ghost" id="pRestart" data-i="restart"></button><button class="btn" id="pMic" data-i="tapStart"></button><button class="btn ghost" id="pPause" data-i="pause"></button></div>
+ <div id="pOut"></div><br><button class="btn" id="pFinish" data-i="finish"></button>
+</section>
+
+<section class="scr" id="s-prog">
+ <div class="card"><b id="pName"></b><p class="mu" id="pLvl"></p></div>
+ <div class="grid" style="grid-template-columns:1fr 1fr"><div class="card">Total XP<h1 id="pXp">0</h1></div><div class="card">Weekly min<h1 id="pMin">0</h1></div><div class="card">CEFR<h1 id="pCefr">A1</h1></div><div class="card">Rank<h1 id="pRank">-</h1></div></div>
+ <h2>Weekly Activity</h2><div class="card"><div class="bars" id="wk"></div></div>
+ <h2>Badges</h2><div id="badges"></div>
+ <h2>Leaderboard <small class="mu">Only Real Users</small></h2><div id="lb"></div>
+</section>
+
+<section class="scr" id="s-academy"><h1>Academy</h1><p class="mu" data-i="soon"></p></section>
+<nav id="nav"></nav>
+<script src="app.js"></script></body></html>
