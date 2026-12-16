@@ -82,6 +82,16 @@
 
 <section class="scr" id="s-listen"><h1>🎧 Listening & Reading</h1><p class="mu">শোনা ও পড়ার অনুশীলন</p><input id="lTopic" placeholder="Topic (airport, doctor, school...)"><br><br><div class="row"><button class="btn" id="lGo">🎧 Listening</button><button class="btn ghost" id="rGo">📖 Reading</button></div><div id="lBox"></div></section>
 <section class="scr" id="s-write"><h1>📝 Writing</h1><p class="mu">লেখার অনুশীলন</p><button class="btn ghost" id="wTask">✨ New task</button><p id="wTaskTx" class="card hide"></p><textarea id="wIn" rows="6" placeholder="Write here..."></textarea><br><br><button class="btn" id="wCheck">Check writing • যাচাই করুন</button><div id="wOut"></div></section>
-<section class="scr" id="s-academy"><h1>Academy</h1><p class="mu" data-i="soon"></p></section>
+<section class="scr" id="s-academy"><h1>🎓 Academy</h1><p class="mu">কোর্স A1–C2 • AI পাঠ • Courses A1–C2</p><div id="acLevels"></div><div id="acList"></div><div id="acLesson"></div></section>
+<section class="scr" id="s-exam"><h1>📋 Exams • পরীক্ষা</h1><p class="mu">Practice estimate only, not an official score • অনুমান মাত্র, অফিসিয়াল স্কোর নয়</p><input id="exTopic" placeholder="Topic (optional) • বিষয়"><br><br>
+<div class="row"><button class="btn" id="exQuiz">🧠 MCQ</button><button class="btn ghost" id="exRead">📖 Reading</button></div>
+<div class="row" style="margin-top:8px"><button class="btn ghost" id="exListen">🎧 Listening</button><button class="btn ghost" id="exWrite">📝 Writing</button><button class="btn ghost" id="exSpeak">🎙 Speaking</button></div>
+<div id="exBox"></div><h2>History • ইতিহাস</h2><div id="exHist"></div></section>
+<section class="scr" id="s-lab"><h1>🧪 Learning Lab</h1><h2>Adaptive mode • মোড</h2><div id="labModes"></div>
+<h2>Daily planner • আজকের পরিকল্পনা</h2><div id="labPlan"></div>
+<h2>8-week roadmap • ৮ সপ্তাহের রোডম্যাপ</h2><button class="btn" id="rmGen">✨ Generate roadmap • তৈরি করুন</button><div id="rmBox"></div>
+<h2>Memory Teacher • স্মৃতি</h2><p class="mu">Maya remembers only what you add here. Turn off or delete anytime. • আপনি যা যোগ করবেন শুধু তাই মায়া মনে রাখবে।</p>
+<div class="row"><button class="btn ghost" id="memToggle"></button><button class="btn ghost" id="memClear">Clear all • সব মুছুন</button></div>
+<div class="row" style="margin-top:8px"><input id="memIn" maxlength="150" placeholder="e.g. I'm preparing for IELTS"><button class="btn sm" id="memAdd" style="flex:0">+</button></div><div id="memList"></div></section>
 <nav id="nav"></nav>
 <script src="app.js"></script></body></html>
