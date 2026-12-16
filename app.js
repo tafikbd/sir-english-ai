@@ -28,15 +28,15 @@ async function hdr(){const h={};if(TG&&TG.initData)h["X-Init-Data"]=TG.initData;
 async function api(p,body,raw){try{const h=await hdr();let o={headers:h};if(body instanceof FormData){o.method="POST";o.body=body}else if(body){o.method="POST";h["Content-Type"]="application/json";o.body=JSON.stringify(body)}
  const r=await fetch(API+p,o);if(!r.ok){let m="";try{m=(await r.text()).slice(0,120)}catch(_){}throw new Error(r.status+" "+m)}return raw?r:await r.json()}catch(e){toast(t("netErr")+" ("+p+") "+e.message);throw e}}
 // ---- router ----
-const NAV=[["home","🏠","home"],["coach","🎙️","coach"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["role","🎭","role"],["pitch","⏱","pitch"],["listen","🎧","listen"],["write","📝","write"],["academy","🎓","academy"],["prog","📊","prog"]];
-const SCR={home:"s-home",coach:"s-coach",grammar:"s-grammar",vocab:"s-vocab",role:"s-role",pitch:"s-pitch",listen:"s-listen",write:"s-write",academy:"s-academy",prog:"s-prog"};
+const NAV=[["home","🏠","home"],["coach","🎙️","coach"],["grammar","✍️","grammar"],["vocab","📚","vocab"],["role","🎭","role"],["pitch","⏱","pitch"],["listen","🎧","listen"],["write","📝","write"],["academy","🎓","academy"],["exam","📋","exam"],["lab","🧪","lab"],["prog","📊","prog"]];
+const SCR={home:"s-home",coach:"s-coach",grammar:"s-grammar",vocab:"s-vocab",role:"s-role",pitch:"s-pitch",listen:"s-listen",write:"s-write",academy:"s-academy",exam:"s-exam",lab:"s-lab",prog:"s-prog"};
 let cur="home";
 function go(n){if(!S.done&&!["onb","pers","place"].includes(n))return;if(V.call&&n!=="coach")endCall();cur=n;$$(".scr").forEach(s=>s.classList.remove("on"));
  const id=SCR[n]||"s-"+n;$("#"+id).classList.add("on");$("#nav").style.display=S.done?"flex":"none";$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.n===n));
- if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();window.scrollTo(0,0)}
+ if(n==="home")renderHome();if(n==="vocab")showCard();if(n==="role")renderRole();if(n==="prog")renderProg();if(n==="academy")renderAcademy();if(n==="exam")renderExam();if(n==="lab")renderLab();window.scrollTo(0,0)}
 function buildNav(){$("#nav").innerHTML=NAV.map(([n,i,k])=>`<button data-n="${n}" class="${n===cur?"on":""}"><span>${i}</span>${t(k)}</button>`).join("");$$("#nav button").forEach(b=>b.onclick=()=>go(b.dataset.n))}
 let U={xp:0,minutes:0,streak:0,rank:"-",cefr:S.cefr};
-async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona}});renderHome()}catch(e){}}
+async function sync(){try{const u=await api("/api/user/load");U=u;S.cefr=u.cefr||S.cefr;if(u.data&&u.data.vocab&&!S.vocab.length){Object.assign(S,u.data)}save();await api("/api/user/save",{name:S.name,data:{lang:S.lang,goal:S.goal,mins:S.mins,ulang:S.ulang,vocab:S.vocab,mistakes:S.mistakes,hist:S.hist,done:S.done,persona:S.persona,lessons:S.lessons,exams:S.exams,mem:S.mem,memOn:S.memOn,mode:S.mode,roadmap:S.roadmap}});renderHome()}catch(e){}}
 // ---- onboarding ----
 const GOALS=[["Job & Career","চাকরি ও ক্যারিয়ার"],["Speaking Fluently","সাবলীলভাবে কথা বলা"],["Exam Preparation","পরীক্ষার প্রস্তুতি"],["Daily Conversation","দৈনন্দিন কথোপকথন"]];
 function chips(el,items,key,fmt){$(el).innerHTML=items.map(i=>`<span class="chip ${S[key]==i[0]?"sel":""}" data-v="${i[0]}">${fmt(i)}</span>`).join("");$$(el+" .chip").forEach(c=>c.onclick=()=>{S[key]=isNaN(c.dataset.v)?c.dataset.v:+c.dataset.v;save();chips(el,items,key,fmt)})}
@@ -86,7 +86,7 @@ async function record(o){ // o:{auto,wave,onStop}
  rec.start();setStatus("listening");return{rec,done}}
 async function transcribe(blob){const ext=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";const f=new FormData();f.append("file",blob,"a."+ext);return(await api("/api/ai/transcribe",f)).text}
 async function turn(text){bubble("user",text);msgs.push({role:"user",content:text});lines.push(text);setStatus("thinking");
- try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);note(r);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
+ try{const r=await api("/api/ai/chat",{messages:msgs,persona:S.persona,scenario:scen,level:S.cefr,memory:S.memOn?S.mem:[]});msgs.push({role:"assistant",content:r.reply});bubble("assistant",r.reply);note(r);logMin(1);await speak(r.reply)}catch(e){setStatus("idle");setTimeout(after,1500)}}
 function watchBarge(){let stop=false,iv;getMic().then(st=>{if(stop)return;const ctx=V.ctx||(V.ctx=new(window.AudioContext||window.webkitAudioContext)());const an=ctx.createAnalyser();an.fftSize=256;ctx.createMediaStreamSource(st).connect(an);const b=new Uint8Array(256);let n=0;
  iv=setInterval(()=>{an.getByteTimeDomainData(b);let s=0;for(const v of b)s+=(v-128)**2;n=Math.sqrt(s/256)>22?n+1:0;if(n>=3){V.stopFlag=true;if(V.audio){V.audio.pause();V.audio.dispatchEvent(new Event("ended"))}clearInterval(iv)}},100)}).catch(()=>{});return()=>{stop=true;clearInterval(iv)}}
 async function speak(text){if(V.muted){setStatus("idle");return after()}V.busy=true;V.stopFlag=false;const bg=V.barge&&V.call?watchBarge():null;if(!bg)stopMicTracks();setStatus("speaking");
@@ -167,7 +167,7 @@ async function runQuiz(kind,topic,box){const el=$(box),q=s=>el.querySelector(s);
  if(g.passage)head=kind==="reading"?`<div class="card">${esc(g.passage)}</div>`:`<div class="card"><button class="btn sm" id="qPlay">🔊 ${t("listen")}</button> <button class="btn ghost sm" id="qShow">Text</button><p class="hide" id="qTx">${esc(g.passage)}</p></div>`;
  el.innerHTML=head+'<div id="qArea"></div>';if(q("#qPlay")){q("#qPlay").onclick=()=>speakOnly(g.passage);q("#qShow").onclick=()=>q("#qTx").classList.toggle("hide")}
  const draw=async()=>{const i=A.length,a=q("#qArea");
-  if(i>=qs.length){try{const r=await api("/api/quiz/score",{qid:g.qid,answers:A});logMin(2);a.innerHTML=`<div class="card"><b>${r.score}/${r.total}</b></div>`+qs.map((x,k)=>{const ok=A[k]===r.review[k].a;return`<div class="card ${ok?"ok":""}"><b>${esc(x.q)}</b><p>${ok?"✓":"✗"} ${esc(x.o[r.review[k].a])}</p><p class="mu">${esc(r.review[k].why)}</p></div>`}).join("")}catch(e){}return}
+  if(i>=qs.length){try{const r=await api("/api/quiz/score",{qid:g.qid,answers:A});logMin(2);if(box==="#exBox"){S.exams.push({k:kind,s:r.score+"/"+r.total,d:today()});save();renderExam()}a.innerHTML=`<div class="card"><b>${r.score}/${r.total}</b></div>`+qs.map((x,k)=>{const ok=A[k]===r.review[k].a;return`<div class="card ${ok?"ok":""}"><b>${esc(x.q)}</b><p>${ok?"✓":"✗"} ${esc(x.o[r.review[k].a])}</p><p class="mu">${esc(r.review[k].why)}</p></div>`}).join("")}catch(e){}return}
   const x=qs[i];a.innerHTML=`<div class="card"><b>${i+1}/${qs.length} ${esc(x.q)}</b><br><br>`+x.o.map((o,k)=>`<div class="chip" data-k="${k}" style="display:block">${esc(o)}</div>`).join("")+"</div>";
   [...a.querySelectorAll(".chip")].forEach(c=>c.onclick=()=>{A.push(+c.dataset.k);draw()})};draw()}
 $("#vGen").onclick=async()=>{const tp=$("#vTopic").value.trim()||"daily life";try{const r=await api("/api/ai/gen",{kind:"vocab",level:S.cefr,topic:tp});let n=0;(r.words||[]).forEach(w=>{if(w.w&&!deck().some(c=>c.w.toLowerCase()===String(w.w).toLowerCase())){S.vocab.push({w:String(w.w),ph:w.ph||"",bn:w.bn||"",ex:w.ex||"",due:0,iv:0});n++}});save();showCard();toast("+"+n+" words");sync()}catch(e){}};
@@ -185,6 +185,50 @@ async function sendFile(f){if(V.busy)return;const q=$("#msgIn").value.trim();$("
   const r=await api("/api/ai/upload",fd);
   if(r.kind==="audio"){if(!r.text){bubble("assistant","…");setStatus("idle");return}await turn(r.text);return}
   msgs.push({role:"user",content:"(Shared file: "+f.name+") "+(q||"Explain it.")});msgs.push({role:"assistant",content:String(r.reply).slice(0,600)});bubble("assistant",r.reply);logMin(1);setStatus("idle")}catch(e){setStatus("idle")}}
+S.lessons=S.lessons||{};S.exams=S.exams||[];S.mem=S.mem||[];S.memOn=!!S.memOn;S.mode=S.mode||"balanced";S.roadmap=S.roadmap||null;
+Object.assign(T,{exam:["Exams","পরীক্ষা"],lab:["Lab","ল্যাব"]});
+function writeHTML(r){return`<div class="card"><b>Score ${esc(r.score)}/100</b> <span class="mu">(practice estimate)</span></div><div class="card ok"><b>Corrected</b><p>${esc(r.corrected)}</p></div><div class="card pro"><b>Improved</b><p>${esc(r.improved)}</p></div><div class="card"><p>${(r.issues||[]).map(esc).join("<br>")}</p><p>${esc(r.bn)}</p></div>`}
+// ---- Academy ----
+const COURSES={A1:["Greetings & Introductions","Present Simple","Numbers & Time","Family & Friends","Food & Drink","Daily Routine"],A2:["Past Simple","Future Plans","Comparatives","Shopping","Asking Directions","Health & Body"],B1:["Present Perfect","First & Second Conditionals","Passive Voice","Giving Opinions","Travel Problems","Work & Study"],B2:["Reported Speech","Mixed Conditionals","Debating & Agreeing","Phrasal Verbs","Formal Emails","Collocations"],C1:["Inversion","Hedging & Nuance","Academic Style","Idioms","Cohesion & Linking","Presentations"],C2:["Register Shifts","Rhetorical Devices","Subtle Word Differences","Literary Language","Précis & Summary","Negotiation Language"]};
+let acLv=null;
+function renderAcademy(){acLv=acLv||(COURSES[S.cefr]?S.cefr:"A1");
+ $("#acLevels").innerHTML=Object.keys(COURSES).map(l=>{const n=COURSES[l].filter((_,i)=>S.lessons[l+i]).length;return`<span class="chip ${l===acLv?"sel":""}" data-l="${l}">${l} <small>${n}/6</small></span>`}).join("");
+ $$("#acLevels .chip").forEach(c=>c.onclick=()=>{acLv=c.dataset.l;$("#acLesson").innerHTML="";renderAcademy()});
+ $("#acList").innerHTML=COURSES[acLv].map((tp,i)=>`<div class="card row" data-n="${i}"><div><b>${i+1}. ${esc(tp)}</b></div><span>${S.lessons[acLv+i]?"✅":"▶"}</span></div>`).join("");
+ $$("#acList [data-n]").forEach(c=>c.onclick=()=>openLesson(acLv,+c.dataset.n))}
+async function openLesson(l,i){const el=$("#acLesson"),k=l+i,tp=COURSES[l][i];el.innerHTML="<p class='mu'>⏳ AI...</p>";el.scrollIntoView();
+ try{const r=await api("/api/ai/gen",{kind:"lesson",level:l,topic:tp});const ex=r.examples||[];
+  el.innerHTML=`<div class="card"><h2>${esc(r.title||tp)}</h2><p>${esc(r.en)}</p><p class="mu">${esc(r.bn)}</p><button class="btn ghost sm" id="lsPlay">🔊 ${t("listen")}</button></div>`+ex.map(x=>`<div class="card"><b>${esc(x.en)}</b><br><span class="mu">${esc(x.bn)}</span></div>`).join("")+`<p class="mu">${esc(r.tip)}</p><div class="row"><button class="btn sm" id="lsQ">🧠 Quiz</button><button class="btn ghost sm" id="lsR">📖 Reading</button><button class="btn ghost sm" id="lsL">🎧 Listening</button></div><br><button class="btn" id="lsDone">${S.lessons[k]?"✅ Done":"Mark done • সম্পন্ন"}</button><div id="lsBox"></div>`;
+  $("#lsPlay").onclick=()=>speakOnly(String(r.en||"")+" "+ex.map(x=>x.en).join(". "));
+  $("#lsQ").onclick=()=>runQuiz("quiz",tp,"#lsBox");$("#lsR").onclick=()=>runQuiz("reading",tp,"#lsBox");$("#lsL").onclick=()=>runQuiz("listening",tp,"#lsBox");
+  $("#lsDone").onclick=()=>{S.lessons[k]=true;save();logMin(3);toast(t("saved"));$("#lsDone").textContent="✅ Done";renderAcademy();sync()}}catch(e){el.innerHTML=""}}
+// ---- Exams ----
+const SPQ=["Tell me about yourself and your studies or work.","Describe a place you like to visit and why.","Talk about a person who has influenced you.","Describe a problem in your city and how to solve it.","Do you prefer studying alone or with others? Explain.","Describe a memorable day in your life."];
+function renderExam(){$("#exHist").innerHTML=S.exams.slice(-6).reverse().map(x=>`<div class="card row"><span>${esc(x.k)}</span><b>${esc(x.s)}</b><span class="mu">${esc(x.d)}</span></div>`).join("")||"<p class='mu'>—</p>"}
+const exT=()=>$("#exTopic").value.trim()||"daily life";
+$("#exQuiz").onclick=()=>runQuiz("quiz",exT(),"#exBox");$("#exRead").onclick=()=>runQuiz("reading",exT(),"#exBox");$("#exListen").onclick=()=>runQuiz("listening",exT(),"#exBox");
+$("#exWrite").onclick=async()=>{const el=$("#exBox");el.innerHTML="<p class='mu'>⏳ AI...</p>";
+ try{const r=await api("/api/ai/gen",{kind:"task",level:S.cefr,topic:exT()});el.innerHTML=`<div class="card">${esc(r.task)}</div><textarea id="exWIn" rows="6"></textarea><br><br><button class="btn" id="exWGo">Submit • জমা দিন</button><div id="exWOut"></div>`;
+  $("#exWGo").onclick=async()=>{const x=$("#exWIn").value.trim();if(!x)return;$("#exWOut").innerHTML="<p class='mu'>⏳ AI...</p>";try{const q=await api("/api/ai/gen",{kind:"writing",level:S.cefr,text:x});S.exams.push({k:"writing",s:q.score+"/100",d:today()});save();renderExam();logMin(2);$("#exWOut").innerHTML=writeHTML(q)}catch(e){$("#exWOut").innerHTML=""}}}catch(e){el.innerHTML=""}};
+$("#exSpeak").onclick=()=>{const q=SPQ[Math.floor(Math.random()*SPQ.length)];$("#exBox").innerHTML=`<div class="card"><b>${esc(q)}</b></div><div class="wave" id="exWave"></div><button class="btn" id="exRec">🎙 ${t("tapStart")}</button><div id="exSOut"></div>`;wv("#exWave");let p=null,t0=0;
+ $("#exRec").onclick=async()=>{if(!p){p=await record({auto:false,wave:"#exWave"});if(!p)return;t0=Date.now();$("#exRec").textContent="⏹ "+t("tapStop");return}
+  const pp=p;p=null;if(pp.rec.state==="recording")pp.rec.stop();const x=await pp.done;stopMicTracks();$("#exRec").textContent="🎙 "+t("tapStart");$("#exSOut").innerHTML="<p class='mu'>⏳ AI...</p>";
+  try{const tx=await transcribe(x.blob);if(!tx){$("#exSOut").innerHTML="…";return}const r=await api("/api/ai/gen",{kind:"speaking",level:S.cefr,transcript:tx,seconds:Math.max(1,(Date.now()-t0)/1000)});S.exams.push({k:"speaking",s:r.band||"-",d:today()});save();renderExam();logMin(2);
+   $("#exSOut").innerHTML=`<div class="card"><b>${esc(r.band)}</b> <span class="mu">(estimate, transcript-based)</span><p>Fluency ${esc(r.fluency)} • Grammar ${esc(r.grammar)} • Vocabulary ${esc(r.vocabulary)} • Coherence ${esc(r.coherence)}</p><p>${esc(r.wpm)} wpm • ${esc(r.words)} words</p></div><div class="card"><p>${esc(r.feedback)}</p><p class="mu">${esc(r.bn)}</p></div>`}catch(e){$("#exSOut").innerHTML=""}}};
+// ---- Learning Lab ----
+const MODES=[["balanced","Balanced • সুষম"],["speaking","Speaking • স্পিকিং"],["grammar","Grammar • গ্রামার"],["vocab","Vocabulary • শব্দ"],["exam","Exam • পরীক্ষা"]];
+const SPLIT={balanced:[["Speaking","coach",.3],["Vocabulary","vocab",.2],["Grammar","grammar",.2],["Listening","listen",.15],["Writing","write",.15]],speaking:[["Speaking","coach",.5],["Vocabulary","vocab",.15],["Listening","listen",.15],["Grammar","grammar",.1],["Writing","write",.1]],grammar:[["Grammar","grammar",.4],["Writing","write",.2],["Speaking","coach",.2],["Vocabulary","vocab",.1],["Listening","listen",.1]],vocab:[["Vocabulary","vocab",.4],["Reading","listen",.2],["Speaking","coach",.2],["Listening","listen",.1],["Writing","write",.1]],exam:[["Exam practice","exam",.4],["Writing","write",.2],["Listening","listen",.15],["Speaking","coach",.15],["Vocabulary","vocab",.1]]};
+function renderLab(){
+ $("#labModes").innerHTML=MODES.map(m=>`<span class="chip ${S.mode===m[0]?"sel":""}" data-m="${m[0]}">${m[1]}</span>`).join("");$$("#labModes .chip").forEach(c=>c.onclick=()=>{S.mode=c.dataset.m;save();renderLab()});
+ $("#labPlan").innerHTML=SPLIT[S.mode].map(x=>`<div class="card row" data-go="${x[1]}"><b>${x[0]}</b><span>${Math.max(1,Math.round(S.mins*x[2]))} min ›</span></div>`).join("");$$("#labPlan [data-go]").forEach(c=>c.onclick=()=>go(c.dataset.go));
+ const rm=S.roadmap;$("#rmBox").innerHTML=rm&&rm.weeks?rm.weeks.map((w,i)=>`<div class="card" data-w="${i}" style="${rm.done&&rm.done[i]?"opacity:.6":""}"><b>${rm.done&&rm.done[i]?"✅":"⬜"} Week ${esc(w.w||i+1)} — ${esc(w.focus)}</b><br>${(w.tasks||[]).map(x=>"• "+esc(x)).join("<br>")}</div>`).join(""):"<p class='mu'>—</p>";
+ $$("#rmBox [data-w]").forEach(c=>c.onclick=()=>{rm.done=rm.done||{};rm.done[c.dataset.w]=!rm.done[c.dataset.w];save();renderLab()});
+ $("#memToggle").textContent=S.memOn?"🧠 Memory: ON":"🧠 Memory: OFF";
+ $("#memList").innerHTML=S.mem.map((x,i)=>`<div class="card row"><span>${esc(x)}</span><button class="btn danger sm" data-d="${i}" style="flex:0">✕</button></div>`).join("");$$("#memList [data-d]").forEach(b=>b.onclick=()=>{S.mem.splice(+b.dataset.d,1);save();renderLab();sync()})}
+$("#rmGen").onclick=async()=>{$("#rmBox").innerHTML="<p class='mu'>⏳ AI...</p>";try{const r=await api("/api/ai/gen",{kind:"roadmap",level:S.cefr,goal:S.goal,mins:S.mins,mode:S.mode});if(!r.weeks||!r.weeks.length)throw 0;S.roadmap={weeks:r.weeks.slice(0,8),done:{}};save();renderLab();sync()}catch(e){renderLab()}};
+$("#memToggle").onclick=()=>{S.memOn=!S.memOn;save();renderLab();sync()};
+$("#memAdd").onclick=()=>{const v=$("#memIn").value.trim();if(!v)return;if(S.mem.length>=10)return toast("Max 10 notes");S.mem.push(v.slice(0,150));$("#memIn").value="";save();renderLab();sync()};
+$("#memClear").onclick=()=>{S.mem=[];save();renderLab();sync()};
 // ---- init ----
 $("#langBtn").onclick=()=>{S.lang=S.lang==="bn"?"en":"bn";save();i18n()};$("#syncBtn").onclick=()=>sync().then(()=>toast("Synced"));
 $("#inName").value=S.name||(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user?TG.initDataUnsafe.user.first_name:"");
