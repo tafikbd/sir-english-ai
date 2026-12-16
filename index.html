@@ -37,7 +37,7 @@
  <p class="mu" data-i="echo"></p>
  <div class="wave" id="wave"></div>
  <button class="mic" id="mic">🎙️</button><p class="mu" style="text-align:center" data-i="hold"></p>
- <div class="row"><button class="btn ghost sm" id="callBtn" data-i="callOn"></button><button class="btn ghost sm" id="handsBtn" data-i="hands"></button><button class="btn ghost sm" id="muteBtn" data-i="mute"></button><button class="btn danger sm" id="stopBtn" data-i="stop"></button></div>
+ <div class="row"><button class="btn ghost sm" id="callBtn" data-i="callOn"></button><button class="btn ghost sm" id="handsBtn" data-i="hands"></button><button class="btn ghost sm" id="muteBtn" data-i="mute"></button><button class="btn ghost sm" id="bargeBtn">🎧</button><button class="btn danger sm" id="stopBtn" data-i="stop"></button></div>
  <div class="row" style="margin-top:8px"><button class="chip" data-sp="0.75">0.75x</button><button class="chip sel" data-sp="1">1x</button><button class="chip" data-sp="1.25">1.25x</button></div>
  <div class="row" style="margin-top:8px"><input id="msgIn" placeholder="Message Maya..."><button class="btn sm" id="sendBtn" style="flex:0">➤</button></div>
  <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="hintBtn" data-i="hint"></button><button class="btn ghost sm" id="clearBtn" data-i="clear"></button><button class="btn sm" id="repBtn" data-i="report"></button></div>
@@ -57,7 +57,7 @@
  <div class="row"><button class="btn ghost" id="vListen" data-i="listen"></button><button class="btn ghost" id="vFlip" data-i="flip"></button></div>
  <div class="row" style="margin-top:8px"><button class="btn danger" data-g="0">Again</button><button class="btn ghost" data-g="1">Hard</button><button class="btn" data-g="2">Good</button><button class="btn ghost" data-g="3">Easy</button></div>
  <p class="mu" id="vNext"></p>
- <h2 data-i="addWord"></h2><div class="row"><input id="wW" placeholder="Word"><input id="wB" placeholder="বাংলা অর্থ"></div><br><button class="btn ghost" id="wAdd" data-i="add"></button>
+ <h2>✨ AI</h2><div class="row"><input id="vTopic" placeholder="Topic: travel, job..."><button class="btn sm" id="vGen" style="flex:0;white-space:nowrap">✨ AI words</button></div><br><button class="btn ghost" id="vQuizBtn">🧠 Quiz</button><div id="vQuiz"></div><h2 data-i="addWord"></h2><div class="row"><input id="wW" placeholder="Word"><input id="wB" placeholder="বাংলা অর্থ"></div><br><button class="btn ghost" id="wAdd" data-i="add"></button>
 </section>
 
 <section class="scr" id="s-role">
@@ -80,6 +80,8 @@
  <h2>Leaderboard <small class="mu">Only Real Users</small></h2><div id="lb"></div>
 </section>
 
+<section class="scr" id="s-listen"><h1>🎧 Listening & Reading</h1><p class="mu">শোনা ও পড়ার অনুশীলন</p><input id="lTopic" placeholder="Topic (airport, doctor, school...)"><br><br><div class="row"><button class="btn" id="lGo">🎧 Listening</button><button class="btn ghost" id="rGo">📖 Reading</button></div><div id="lBox"></div></section>
+<section class="scr" id="s-write"><h1>📝 Writing</h1><p class="mu">লেখার অনুশীলন</p><button class="btn ghost" id="wTask">✨ New task</button><p id="wTaskTx" class="card hide"></p><textarea id="wIn" rows="6" placeholder="Write here..."></textarea><br><br><button class="btn" id="wCheck">Check writing • যাচাই করুন</button><div id="wOut"></div></section>
 <section class="scr" id="s-academy"><h1>Academy</h1><p class="mu" data-i="soon"></p></section>
 <nav id="nav"></nav>
 <script src="app.js"></script></body></html>
