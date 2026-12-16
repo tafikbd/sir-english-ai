@@ -100,20 +100,29 @@ async def h_tts(r):
     if not text.strip(): raise web.HTTPBadRequest(text="empty")
     sp = float(d.get("rate", 1)); pct = f"{int(round((sp - 1) * 100)):+d}%"
     buf = b""
-    async for ch in edge_tts.Communicate(text, VOICE, rate=pct).stream():
+    async for ch in edge_tts.Communicate(text, "bn-BD-NabanitaNeural" if any('\u0980' <= c <= '\u09ff' for c in text) else VOICE, rate=pct).stream():
         if ch["type"] == "audio": buf += ch["data"]
     return web.Response(body=buf, content_type="audio/mpeg")
 
 async def h_transcribe(r):
     auth(r)
     if not groq: raise web.HTTPServiceUnavailable(text="GROQ_API_KEY missing")
-    f = await r.multipart(); part = await f.next()
-    data = await part.read(decode=False)
+    f = await r.multipart(); data = b""; name = "a.webm"
+    while True:
+        part = await f.next()
+        if part is None: break
+        if part.name == "file":
+            name = part.filename or name; data = await part.read(decode=False)
+    if len(data) < 1500: return web.json_response({"text": ""})
     if len(data) > 8_000_000: raise web.HTTPRequestEntityTooLarge(8_000_000, len(data))
-    name = part.filename or "a.webm"
+    mt = {"webm": "audio/webm", "m4a": "audio/mp4", "ogg": "audio/ogg"}.get(name.rsplit(".", 1)[-1].lower(), "audio/webm")
     def run():
-        return groq.audio.transcriptions.create(file=(name, data), model=STT_MODEL, response_format="json").text
-    return web.json_response({"text": (await asyncio.to_thread(run)).strip()})
+        return groq.audio.transcriptions.create(file=(name, data, mt), model=STT_MODEL, response_format="json", temperature=0, prompt="English speaking practice, may include Bengali words.").text
+    try: txt = await asyncio.to_thread(run)
+    except Exception as e:
+        logging.exception("stt")
+        raise web.HTTPBadGateway(text="stt: " + str(e)[:200])
+    return web.json_response({"text": txt.strip()})
 
 async def h_grammar(r):
     uid = auth(r); d = await body(r); s = str(d.get("text", ""))[:500]
@@ -150,6 +159,12 @@ async def h_qq(r):
     auth(r); return web.json_response([{"q": q, "o": o, "l": l} for q, o, _, l in QUIZ])
 async def h_qs(r):
     uid = auth(r); d = await body(r); a = d.get("answers", [])
+    if d.get("qid"):
+        ent = QZ.get(d["qid"])
+        if not ent: raise web.HTTPNotFound(text="quiz expired")
+        sc = sum(1 for i, c in enumerate(ent[0]) if i < len(a) and a[i] == c)
+        add_xp(uid, sc * 3)
+        return web.json_response({"score": sc, "total": len(ent[0]), "review": [{"a": c, "why": ent[2][i]} for i, c in enumerate(ent[0])]})
     ok = [i for i, (_, _, c, _) in enumerate(QUIZ) if i < len(a) and a[i] == c]
     score = len(ok); top = 0
     for i in ok: top = max(top, LV.index(QUIZ[i][3]))
@@ -158,6 +173,31 @@ async def h_qs(r):
     with db() as c: c.execute("UPDATE users SET cefr=? WHERE uid=?", (cefr, uid))
     add_xp(uid, score * 5); return web.json_response({"score": score, "total": len(QUIZ), "cefr": cefr, "note": "Practice estimate only, not an official score"})
 
+QZ = {}
+def qstore(qs):
+    now = time.time()
+    for k in [k for k, v in QZ.items() if now - v[1] > 3600]: QZ.pop(k)
+    qid = secrets.token_hex(6); QZ[qid] = ([q["a"] for q in qs], now, [str(q.get("why", "")) for q in qs]); return qid
+async def h_gen(r):
+    uid = auth(r); d = await body(r); kind = d.get("kind"); lvl = str(d.get("level", "A1"))[:2]; topic = str(d.get("topic", "daily life"))[:300]
+    if kind == "vocab":
+        return web.json_response(await ai([{"role": "system", "content": f'Return JSON {{"words":[{{"w":str,"ph":"IPA","bn":"Bengali meaning","ex":"example sentence"}}]}} with 8 useful English words, CEFR {lvl}, topic: {topic}.'}], True))
+    if kind in ("quiz", "listening", "reading"):
+        n = 5 if kind == "quiz" else 3
+        extra = '"passage":"60-90 word simple English text",' if kind != "quiz" else ""
+        rule = "Questions must be answerable from the passage." if kind != "quiz" else ""
+        o = await ai([{"role": "system", "content": f'Return JSON {{{extra}"qs":[{{"q":str,"o":[4 strings],"a":correct index 0-3,"why":"short Bengali explanation"}}]}} with {n} multiple choice questions. CEFR {lvl}. Topic: {topic}. {rule}'}], True)
+        qs = [q for q in o.get("qs", []) if isinstance(q.get("o"), list) and len(q["o"]) == 4 and isinstance(q.get("a"), int) and 0 <= q["a"] < 4]
+        if not qs: raise web.HTTPBadGateway(text="bad AI output, retry")
+        return web.json_response({"qid": qstore(qs), "passage": o.get("passage", ""), "qs": [{"q": q["q"], "o": q["o"]} for q in qs]})
+    if kind == "task":
+        return web.json_response(await ai([{"role": "system", "content": f'Return JSON {{"task":str}}: one short English writing task (2-4 sentences expected), CEFR {lvl}, topic {topic}. Add a Bengali translation after the English.'}], True))
+    if kind == "writing":
+        txt = str(d.get("text", ""))[:1500]
+        if not txt.strip(): raise web.HTTPBadRequest(text="empty")
+        o = await ai([{"role": "system", "content": f'Return JSON {{"score":0-100,"corrected":str,"improved":str,"issues":[str],"bn":str}} evaluating this learner text, CEFR {lvl}. bn is Bengali feedback. Score is a practice estimate only.'}, {"role": "user", "content": txt}], True)
+        add_xp(uid, 8, 2); return web.json_response(o)
+    raise web.HTTPBadRequest(text="kind")
 async def h_load(r):
     uid = auth(r)
     with db() as c: u = c.execute("SELECT * FROM users WHERE uid=?", (uid,)).fetchone()
@@ -192,6 +232,9 @@ async def cors(req, handler):
     else:
         try: resp = await handler(req)
         except web.HTTPException as e: resp = e
+        except Exception as e:
+            logging.exception("error %s", req.path)
+            resp = web.json_response({"error": type(e).__name__, "detail": str(e)[:200]}, status=500)
     resp.headers.update({"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type,X-Init-Data,X-Session,X-Admin-Token", "Access-Control-Allow-Methods": "GET,POST,OPTIONS"})
     return resp
 
@@ -208,7 +251,7 @@ async def on_start(app):
 def make_app():
     a = web.Application(middlewares=[cors], client_max_size=10 * 1024 * 1024)
     a.add_routes([web.get("/api/health", h_health), web.post("/api/session", h_session), web.post("/api/ai/chat", h_chat), web.post("/api/tts", h_tts),
-        web.post("/api/ai/transcribe", h_transcribe), web.post("/api/ai/grammar", h_grammar), web.post("/api/ai/report", h_report), web.post("/api/ai/pitch", h_pitch),
+        web.post("/api/ai/transcribe", h_transcribe), web.post("/api/ai/grammar", h_grammar), web.post("/api/ai/report", h_report), web.post("/api/ai/pitch", h_pitch), web.post("/api/ai/gen", h_gen),
         web.get("/api/quiz/questions", h_qq), web.post("/api/quiz/score", h_qs), web.get("/api/user/load", h_load), web.post("/api/user/save", h_save),
         web.get("/api/leaderboard", h_lb), web.get("/api/admin/overview", h_admin), web.post("/webhook", h_webhook), web.route("OPTIONS", "/{p:.*}", h_health)])
     a.on_startup.append(on_start); return a
