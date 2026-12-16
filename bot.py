@@ -74,13 +74,31 @@ async def groq_post(path, **kw):
                 logging.error("groq %s %s", r.status, txt[:300])
                 raise web.HTTPBadGateway(text=f"groq {r.status}: {txt[:200]}")
             return json.loads(txt)
+MODEL = {"m": None}
+PREF = [CHAT_MODEL, "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b"]
+async def pick_model():
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as ses:
+        async with ses.get("https://api.groq.com/openai/v1/models", headers={"Authorization": "Bearer " + GROQ_KEY}) as r:
+            j = await r.json()
+    ids = [m["id"] for m in j.get("data", []) if m.get("active", True)]
+    for p in PREF:
+        if p in ids: return p
+    ok = [i for i in ids if not any(b in i for b in ("whisper", "tts", "guard", "orpheus", "playai"))]
+    if ok: return ok[0]
+    raise web.HTTPBadGateway(text="no chat model available: " + ", ".join(ids)[:150])
 async def ai(messages, json_mode=False):
     if not GROQ_KEY: raise web.HTTPServiceUnavailable(text="GROQ_API_KEY missing")
-    p = {"model": CHAT_MODEL, "messages": messages, "temperature": 0.6, "max_tokens": 700}
-    if json_mode: p["response_format"] = {"type": "json_object"}
-    try: r = await groq_post("/chat/completions", json=p)
-    except web.HTTPException: raise
-    except Exception as e: raise web.HTTPBadGateway(text="chat: " + type(e).__name__ + ": " + str(e)[:150])
+    for attempt in (0, 1):
+        p = {"model": MODEL["m"] or CHAT_MODEL, "messages": messages, "temperature": 0.6, "max_tokens": 700}
+        if json_mode: p["response_format"] = {"type": "json_object"}
+        try:
+            r = await groq_post("/chat/completions", json=p); break
+        except web.HTTPBadGateway as e:
+            if attempt == 0 and ("groq 404" in (e.text or "") or "model" in (e.text or "").lower()):
+                MODEL["m"] = await pick_model(); logging.info("using model %s", MODEL["m"]); continue
+            raise
+        except web.HTTPException: raise
+        except Exception as e: raise web.HTTPBadGateway(text="chat: " + type(e).__name__ + ": " + str(e)[:150])
     out = r["choices"][0]["message"]["content"]
     return json.loads(out) if json_mode else out
 async def body(req):
