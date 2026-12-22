@@ -1,0 +1,6 @@
+{
+  "name": "sir-english-ai-ui-tests",
+  "private": true,
+  "description": "jsdom UI tests for the Professional Skills Academy. Run: npm install && node ui_pro.js",
+  "devDependencies": { "jsdom": "^24.0.0" }
+}
